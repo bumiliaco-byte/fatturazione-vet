@@ -236,8 +236,8 @@ tbody tr:hover{background:#f7faf9}
       </div>
     </div>
     <div class="card">
-      <h2>Cartella PDF</h2>
-      <p class="muted">Scegli su questo PC la cartella dove salvare le fatture (es. «Fatturazione Ambulatorio»): l'app ci crea dentro <b>PDF\anno\</b>. La scelta vale solo per questo PC e questo browser (Edge o Chrome). Se non scegli nulla, i PDF vanno nella cartella Download.</p>
+      <h2>Cartella su questo PC</h2>
+      <p class="muted">Scegli su questo PC la cartella dove salvare le fatture (es. «Fatturazione Ambulatorio»): l'app ci crea dentro <b>PDF\anno\</b> e ci salva anche i backup dei dati. La scelta vale solo per questo PC e questo browser (Edge o Chrome). Se non scegli nulla, PDF e backup vanno nella cartella Download.</p>
       <div class="row" style="align-items:center">
         <div id="iPdfDirInfo" class="muted" style="flex:1"></div>
         <button class="btn pri" id="iPdfDir">📁 Scegli cartella</button>
@@ -246,9 +246,9 @@ tbody tr:hover{background:#f7faf9}
     </div>
     <div class="card">
       <h2>Backup</h2>
-      <p class="muted">I dati sono salvati online nel tuo account e sono visibili solo a te. Scarica ogni tanto una copia di sicurezza sul PC.</p>
+      <p class="muted">I dati sono salvati online nel tuo account e sono visibili solo a te. Salva ogni tanto una copia di sicurezza sul PC: il file contiene clienti, tariffario, tutte le fatture e le impostazioni (compreso il logo) e si può reimportare con «Importa file dati».</p>
       <div class="row">
-        <button class="btn pri" id="iExport">⬇ Scarica backup dati</button>
+        <button class="btn pri" id="iExport">⬇ Salva backup dati</button>
         <button class="btn" id="iImport">⬆ Importa file dati (.json)</button>
         <input type="file" id="iImportFile" accept=".json" class="hidden">
       </div>
@@ -1018,7 +1018,7 @@ async function renderPdfDir(){
   if (!pdfDir){ info.innerHTML = "Nessuna cartella scelta: i PDF vanno nella cartella <b>Download</b>."; $("iPdfDir").textContent = "📁 Scegli cartella"; return; }
   const dest = esc(pdfDir.name) + "\\" + (/^pdf$/i.test(pdfDir.name) ? "" : "PDF\\") + "anno\\";
   const ok = await pdfDirPerm(false);
-  info.innerHTML = `PDF salvati in <b>${dest}</b>` + (ok ? "" : `<br>Al prossimo salvataggio il browser potrebbe chiederti di confermare l'accesso alla cartella.`);
+  info.innerHTML = `PDF in <b>${dest}</b>, backup in <b>${esc(pdfDir.name)}\\</b>` + (ok ? "" : `<br>Al prossimo salvataggio il browser potrebbe chiederti di confermare l'accesso alla cartella.`);
   $("iPdfDir").textContent = "📁 Cambia cartella";
 }
 $("iPdfDir").onclick = async ()=>{
@@ -1542,7 +1542,17 @@ $("iLogoFile").onchange = async e=>{
   } catch(err){ alert("Immagine non valida: usa un file PNG o JPG."); }
 };
 $("iLogoDel").onclick = ()=>{ if (!confirm("Rimuovere il logo dalle fatture?")) return; readImpostazioni(); D.impostazioni.logo = ""; save(); renderImpostazioni(); };
-$("iExport").onclick = ()=> downloadJSON(D, `dati_fatturazione_${todayISO()}.json`);
+$("iExport").onclick = async ()=>{
+  const name = `backup_dati_${todayISO()}.json`;
+  if (pdfDir && await pdfDirPerm(true)){
+    try {
+      const fh = await pdfDir.getFileHandle(name, {create:true});
+      const w = await fh.createWritable(); await w.write(new Blob([JSON.stringify(D,null,1)], {type:"application/json"})); await w.close();
+      toast("Backup salvato in " + pdfDir.name + "\\" + name, 5000); return;
+    } catch(e){ alert("Non sono riuscito a salvare il backup nella cartella «" + pdfDir.name + "»: " + e.message + "\nLo scarico nella cartella Download."); }
+  }
+  downloadJSON(D, name); toast("Backup scaricato nella cartella Download", 5000);
+};
 $("iImport").onclick = ()=> $("iImportFile").click();
 $("iImportFile").onchange = async e=>{
   const f = e.target.files[0]; if (!f) return;
@@ -1586,7 +1596,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.1.1";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1 — 24/12/2026
+
+- Il backup dei dati viene salvato nella cartella scelta su questo PC (accanto a `PDF`) come `backup_dati_AAAA-MM-GG.json`; senza cartella va in Download.
+
 ## 2.1.0 — 24/12/2026
 
 - Cartella PDF: in Impostazioni si sceglie (una volta per PC) la cartella dove salvare le fatture; l'app crea `PDF\anno\` se mancano. Senza cartella scelta i PDF vanno in Download.

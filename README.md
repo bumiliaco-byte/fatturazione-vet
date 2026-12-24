@@ -14,7 +14,7 @@ ogni account legga e modifichi **solo il proprio** archivio. Lo schema è in `su
 
 Un vecchio `dati.json` può essere caricato da Impostazioni → *Importa file dati (.json)*.
 I PDF vanno nella cartella scelta in Impostazioni → *Cartella PDF* (sottocartelle `PDF\anno\`, scelta valida per ogni PC/browser,
-solo Edge o Chrome); se non è scelta, vanno nella cartella Download.
+solo Edge o Chrome); nella stessa cartella va il backup dei dati. Se non è scelta, PDF e backup vanno nella cartella Download.
 Questo repository contiene **solo il programma**: file di dati, PDF e backup sono esclusi da `.gitignore`.
 
 La chiave in `index.html` è la chiave *publishable* (pubblica per definizione); la sicurezza è data dalle regole RLS.
