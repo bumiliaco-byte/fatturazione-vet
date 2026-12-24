@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.3 — 24/12/2026
+
+- Logo: al caricamento vengono tolti automaticamente i bordi vuoti (bianchi o trasparenti) e l'immagine è ridimensionata (max 600 px).
+- Logo più grande in fattura: fino a 4,5 × 2,5 cm, adatto anche ai loghi orizzontali.
+
 ## 2.0.2 — 24/12/2026
 
 - Impostazioni: dati dello studio e parametri fiscali si salvano automaticamente; rimosso il pulsante «Salva impostazioni».
