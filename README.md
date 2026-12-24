@@ -13,6 +13,8 @@ Clienti, tariffario, fatture e impostazioni di ciascun account sono salvati su *
 ogni account legga e modifichi **solo il proprio** archivio. Lo schema è in `supabase/schema.sql`.
 
 Un vecchio `dati.json` può essere caricato da Impostazioni → *Importa file dati (.json)*.
+I PDF vanno nella cartella scelta in Impostazioni → *Cartella PDF* (sottocartelle `PDF\anno\`, scelta valida per ogni PC/browser,
+solo Edge o Chrome); se non è scelta, vanno nella cartella Download.
 Questo repository contiene **solo il programma**: file di dati, PDF e backup sono esclusi da `.gitignore`.
 
 La chiave in `index.html` è la chiave *publishable* (pubblica per definizione); la sicurezza è data dalle regole RLS.

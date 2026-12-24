@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0 — 24/12/2026
+
+- Cartella PDF: in Impostazioni si sceglie (una volta per PC) la cartella dove salvare le fatture; l'app crea `PDF\anno\` se mancano. Senza cartella scelta i PDF vanno in Download.
+- Modificando una fattura, il PDF precedente viene sostituito (anche se cambia anno o nome cliente).
+
 ## 2.0.3 — 24/12/2026
 
 - Logo: al caricamento vengono tolti automaticamente i bordi vuoti (bianchi o trasparenti) e l'immagine è ridimensionata (max 600 px).

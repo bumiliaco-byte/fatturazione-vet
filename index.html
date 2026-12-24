@@ -236,8 +236,17 @@ tbody tr:hover{background:#f7faf9}
       </div>
     </div>
     <div class="card">
+      <h2>Cartella PDF</h2>
+      <p class="muted">Scegli su questo PC la cartella dove salvare le fatture (es. «Fatturazione Ambulatorio»): l'app ci crea dentro <b>PDF\anno\</b>. La scelta vale solo per questo PC e questo browser (Edge o Chrome). Se non scegli nulla, i PDF vanno nella cartella Download.</p>
+      <div class="row" style="align-items:center">
+        <div id="iPdfDirInfo" class="muted" style="flex:1"></div>
+        <button class="btn pri" id="iPdfDir">📁 Scegli cartella</button>
+        <button class="btn danger" id="iPdfDirDel">Scollega</button>
+      </div>
+    </div>
+    <div class="card">
       <h2>Backup</h2>
-      <p class="muted">I dati sono salvati online nel tuo account e sono visibili solo a te. Scarica ogni tanto una copia di sicurezza sul PC. I PDF delle fatture vengono scaricati nella cartella Download.</p>
+      <p class="muted">I dati sono salvati online nel tuo account e sono visibili solo a te. Scarica ogni tanto una copia di sicurezza sul PC.</p>
       <div class="row">
         <button class="btn pri" id="iExport">⬇ Scarica backup dati</button>
         <button class="btn" id="iImport">⬆ Importa file dati (.json)</button>
@@ -842,6 +851,7 @@ async function enterAppNow(){
     try { await loadArchive(); loadedFor = user.id; }
     catch(e){ console.error(e); showAuth("login", authError(e)); return; }
     draft = null;
+    await loadPdfDir();
   }
   $("authScreen").classList.add("hidden"); $("app").classList.remove("hidden");
   $("userEmail").textContent = user.email;
@@ -854,7 +864,7 @@ sb.auth.onAuthStateChange((event)=>{
 async function logout(){
   if (dirty && !confirm("Ci sono modifiche non ancora salvate online. Se esci ora andranno perse.\n\nUscire comunque?")) return;
   if (user) localStorage.removeItem(cacheKey());
-  dirty = false; loadedFor = null; D = null; user = null; closeModal();
+  dirty = false; loadedFor = null; D = null; user = null; pdfDir = null; closeModal();
   await sb.auth.signOut({scope:"local"});
   showAuth("login", "Sei uscito dall'account.", true);
 }
@@ -978,12 +988,64 @@ function buildPDF(f){
 }
 function pdfFileName(f){ return safeName(`Fattura_${f.numero}_${f.cliente.nome}_${f.data}`) + ".pdf"; }
 
+/* ---------- cartella PDF: scelta su ogni PC, ricordata nel browser (per account) ---------- */
+const fsSupported = "showDirectoryPicker" in window;
+let pdfDir = null;
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open("fatturazione-vet",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbGet(k){ const db=await idb(); return new Promise(res=>{ const q=db.transaction("kv").objectStore("kv").get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>res(null); }); }
+async function idbSet(k,v){ const db=await idb(); return new Promise(res=>{ const tx=db.transaction("kv","readwrite"); v===undefined ? tx.objectStore("kv").delete(k) : tx.objectStore("kv").put(v,k); tx.oncomplete=()=>res(); tx.onerror=()=>res(); }); }
+const pdfDirKey = ()=> "pdfdir:" + (user ? user.id : "");
+async function loadPdfDir(){
+  pdfDir = null;
+  if (fsSupported && user){ try { pdfDir = (await idbGet(pdfDirKey())) || null; } catch {} }
+  renderPdfDir();
+}
+// ask=true richiede il permesso se il browser lo ha "dimenticato" (serve un clic dell'utente)
+async function pdfDirPerm(ask){
+  if (!pdfDir) return false;
+  try {
+    let p = await pdfDir.queryPermission({mode:"readwrite"});
+    if (p === "prompt" && ask) p = await pdfDir.requestPermission({mode:"readwrite"});
+    return p === "granted";
+  } catch { return false; }
+}
+const pdfSubPath = f => /^pdf$/i.test(pdfDir.name) ? [String(f.anno)] : ["PDF", String(f.anno)];
+async function pdfYearDir(f, create){ let d = pdfDir; for (const p of pdfSubPath(f)) d = await d.getDirectoryHandle(p, {create}); return d; }
+async function renderPdfDir(){
+  const info = $("iPdfDirInfo"); if (!info) return;
+  $("iPdfDirDel").classList.toggle("hidden", !pdfDir);
+  if (!fsSupported){ info.innerHTML = "Questo browser non permette di salvare in una cartella: i PDF vanno nella cartella Download. Usa Microsoft Edge o Google Chrome."; $("iPdfDir").classList.add("hidden"); return; }
+  if (!pdfDir){ info.innerHTML = "Nessuna cartella scelta: i PDF vanno nella cartella <b>Download</b>."; $("iPdfDir").textContent = "📁 Scegli cartella"; return; }
+  const dest = esc(pdfDir.name) + "\\" + (/^pdf$/i.test(pdfDir.name) ? "" : "PDF\\") + "anno\\";
+  const ok = await pdfDirPerm(false);
+  info.innerHTML = `PDF salvati in <b>${dest}</b>` + (ok ? "" : `<br>Al prossimo salvataggio il browser potrebbe chiederti di confermare l'accesso alla cartella.`);
+  $("iPdfDir").textContent = "📁 Cambia cartella";
+}
+$("iPdfDir").onclick = async ()=>{
+  try {
+    const h = await window.showDirectoryPicker({id:"fatturazione-pdf", mode:"readwrite"});
+    pdfDir = h; await idbSet(pdfDirKey(), h); renderPdfDir(); toast("Cartella PDF: " + h.name);
+  } catch(e){ if (e.name !== "AbortError") alert("Errore: " + e.message); }
+};
+$("iPdfDirDel").onclick = async ()=>{
+  if (!confirm("Scollegare la cartella? I nuovi PDF andranno nella cartella Download.\n(I file già salvati restano dove sono.)")) return;
+  pdfDir = null; await idbSet(pdfDirKey(), undefined); renderPdfDir();
+};
+
 async function savePDF(f, openWin){
   const {doc} = buildPDF(f);
   const blob = doc.output("blob");
   const name = pdfFileName(f);
   let where = "";
-  { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); where = "Download\\" + name; }
+  if (pdfDir && await pdfDirPerm(true)){
+    try {
+      const d = await pdfYearDir(f, true);
+      const fh = await d.getFileHandle(name, {create:true});
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      where = [pdfDir.name, ...pdfSubPath(f), name].join("\\");
+    } catch(e){ alert("Non sono riuscito a salvare il PDF nella cartella «" + pdfDir.name + "»: " + e.message + "\nLo scarico nella cartella Download."); }
+  }
+  if (!where){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); where = "Download\\" + name; }
   const url = URL.createObjectURL(blob);
   if (openWin) window.open(url, "_blank");
   return where;
@@ -1213,18 +1275,25 @@ async function saveInvoice(){
   if (t.lines.some(l=>!l.totale) && !confirm("Una o più prestazioni hanno importo zero. Continuare?")) return;
   const dup = D.fatture.find(f=>f.anno===anno && f.numero===+draft.numero && f.id!==draft.id);
   if (dup){ alert(`Numero fattura ${draft.numero}/${anno} già presente in archivio!`); return; }
+  await pdfDirPerm(true); // chiede subito l'accesso alla cartella PDF, finché vale il clic su «Salva»
   // aggiorna i dati cliente in anagrafica se modificati nel frattempo
   if (draft.clienteId){ const c = D.clienti.find(c=>c.id===draft.clienteId); if (c) draft.cliente = structuredClone(c); }
   const rec = {id: draft.id || uid("f"), numero:+draft.numero, anno, data:draft.data, clienteId:draft.clienteId, cliente:draft.cliente,
     righe: t.lines.map(l=>({descrizione:l.descrizione.trim(), qta:Number(l.qta)||1, prezzo:r2(l.prezzo)})),
     imponibile:t.imponibile, cnp:t.cnp, bollo:t.bollo, totale:t.totale, creata:new Date().toISOString()};
   rec.pdf = pdfFileName(rec);
+  let old = null;
   if (draft.id){
     const i = D.fatture.findIndex(f=>f.id===draft.id);
+    old = D.fatture[i];
     D.fatture[i] = rec;
   } else D.fatture.push(rec);
   await save();
   const where = await savePDF(rec, false);
+  // fattura modificata con nome file diverso: elimina il vecchio PDF dalla cartella
+  if (old && old.pdf && (old.pdf !== rec.pdf || old.anno !== rec.anno) && pdfDir && !where.startsWith("Download") ){
+    try { await (await pdfYearDir(old, false)).removeEntry(old.pdf); } catch {}
+  }
   newDraft(); renderDraft(); renderStorico();
   showSavedDialog(rec, where);
 }
@@ -1433,6 +1502,7 @@ function renderImpostazioni(){
   $("iLogoPrev").innerHTML = S.logo ? `<img class="logoPrev" src="${S.logo}" alt="logo">` : "Nessun logo";
   $("iLogoDel").classList.toggle("hidden", !S.logo);
   $("iEmail").textContent = user ? user.email : "";
+  renderPdfDir();
 }
 function readImpostazioni(){
   const S = D.impostazioni;
@@ -1516,7 +1586,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.0.3";
+const APP_VERSION = "2.1.0";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));
