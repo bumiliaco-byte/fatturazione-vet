@@ -5,25 +5,29 @@ nuova fattura con PDF, storico fatture, anagrafica clienti, tariffario modificab
 
 **App online:** https://bumiliaco-byte.github.io/fatturazione-vet/
 
-## Dove stanno i dati
+## Account e dati
 
-L'app **non invia nessun dato su internet**. Clienti, tariffario e fatture sono nel file `dati.json`
-di una cartella sul PC scelta al primo avvio (Impostazioni → *Scegli / cambia cartella*).
-Nella stessa cartella l'app salva i PDF (`PDF\anno\`) e una copia di sicurezza giornaliera (`backup\`).
+Ogni veterinario si registra con la propria email (conferma via email, recupero password via email).
+Clienti, tariffario, fatture e impostazioni di ciascun account sono salvati su **Supabase**
+(progetto `xxtftwydmzxsaagsaqpj`, regione Europa) nella tabella `archivi`: le regole RLS fanno sì che
+ogni account legga e modifichi **solo il proprio** archivio. Lo schema è in `supabase/schema.sql`.
 
-Questo repository contiene **solo il programma**: `dati.json`, PDF e backup sono esclusi da `.gitignore`
-e non devono mai essere caricati qui.
+Un vecchio `dati.json` può essere caricato da Impostazioni → *Importa file dati (.json)*.
+Questo repository contiene **solo il programma**: file di dati, PDF e backup sono esclusi da `.gitignore`.
+
+La chiave in `index.html` è la chiave *publishable* (pubblica per definizione); la sicurezza è data dalle regole RLS.
 
 ## Requisiti
 
-Microsoft Edge o Google Chrome (serve l'accesso alle cartelle del PC).
-Dal menu del browser si può installare come app (*Installa Fatturazione*).
+Un browser moderno. Dal menu del browser si può installare come app (*Installa Fatturazione*).
 
 ## File
 
 | File | Cosa contiene |
 |---|---|
 | `index.html` | L'intera applicazione (incluse le librerie jsPDF e l'elenco dei comuni per il codice fiscale) |
+| `supabase.js` | Libreria Supabase JS v2 (accesso e database) |
+| `supabase/schema.sql` | Tabella, regole RLS e funzioni del database |
 | `sw.js` | Permette di aprire l'app anche senza internet |
 | `manifest.webmanifest`, `icon-*.png` | Installazione come app |
 | `CHANGELOG.md` | Storico delle versioni |

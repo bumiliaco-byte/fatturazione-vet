@@ -16,7 +16,6 @@ header h1{font-size:18px;margin:0;font-weight:600}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav button{background:transparent;border:0;color:#d7ece7;padding:8px 14px;border-radius:6px;font-size:15px;cursor:pointer}
 nav button.active,nav button:hover{background:rgba(255,255,255,.18);color:#fff}
-#folderStatus{margin-left:auto;font-size:13px;opacity:.9}
 main{padding:20px;max-width:1200px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--bor);border-radius:10px;padding:18px;margin-bottom:16px}
 .card h2{margin:0 0 12px;font-size:17px}
@@ -64,9 +63,40 @@ tbody tr:hover{background:#f7faf9}
 .stat{background:#f7faf9;border:1px solid var(--bor);border-radius:8px;padding:10px 16px}
 .stat b{display:block;font-size:20px}
 .hidden{display:none!important}
+#userBox{margin-left:auto;font-size:13px;display:flex;gap:10px;align-items:center}
+#userBox button{background:rgba(255,255,255,.15);border:0;color:#fff;padding:5px 10px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}
+#userBox button:hover{background:rgba(255,255,255,.28)}
+#syncStatus.err{background:#c0392b;padding:3px 8px;border-radius:6px}
+#authScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+#authScreen .card{width:min(420px,100%);padding:28px}
+#authScreen h1{color:var(--pri);font-size:22px;margin:0 0 4px}
+#authScreen .field{margin-bottom:12px}
+#authScreen input{width:100%}
+#authScreen button.pri{width:100%;padding:10px;font-size:16px;margin-top:4px}
+#authScreen .links{display:flex;justify-content:space-between;margin-top:16px;font-size:14px;gap:10px;flex-wrap:wrap}
+#authScreen a{color:var(--pri);cursor:pointer}
+.msg{padding:10px 12px;border-radius:6px;margin-bottom:12px;font-size:14px}
+.msg.err{background:#fdecea;color:#8e2b20}
+.msg.ok{background:#e8f5f1;color:#1d5a4c}
+.logoPrev{max-width:120px;max-height:120px;border:1px solid var(--bor);border-radius:6px;padding:4px;background:#fff}
 </style>
 </head>
 <body>
+<div id="authScreen" class="hidden">
+  <div class="card">
+    <h1>🐾 Fatturazione Ambulatorio</h1>
+    <p class="muted" id="authSub" style="margin:0 0 18px"></p>
+    <div id="authMsg"></div>
+    <form id="authForm" autocomplete="on">
+      <div class="field" id="aEmailF"><label>Email</label><input id="aEmail" type="email" autocomplete="username" required></div>
+      <div class="field" id="aPassF"><label>Password</label><input id="aPass" type="password" autocomplete="current-password" minlength="8"></div>
+      <div class="field" id="aPass2F"><label>Ripeti password</label><input id="aPass2" type="password" autocomplete="new-password" minlength="8"></div>
+      <button class="btn pri" id="aSubmit" type="submit"></button>
+    </form>
+    <div class="links" id="authLinks"></div>
+  </div>
+</div>
+<div id="app" class="hidden">
 <header>
   <h1>🐾 Fatturazione Ambulatorio <small id="appVersion" style="font-size:11px;font-weight:400;opacity:.7"></small></h1>
   <nav id="nav">
@@ -77,7 +107,7 @@ tbody tr:hover{background:#f7faf9}
     <button data-tab="cf">Codice fiscale</button>
     <button data-tab="impostazioni">Impostazioni</button>
   </nav>
-  <div id="folderStatus"></div>
+  <div id="userBox"><span id="syncStatus"></span><span id="userEmail"></span><button id="btnLogout">Esci</button></div>
 </header>
 <main>
   <div id="folderBanner"></div>
@@ -187,18 +217,14 @@ tbody tr:hover{background:#f7faf9}
   <!-- IMPOSTAZIONI -->
   <section id="tab-impostazioni" class="hidden">
     <div class="card">
-      <h2>Cartella dati e PDF</h2>
-      <p class="muted" id="iFolderInfo"></p>
-      <div class="row">
-        <button class="btn pri" id="iFolder">📁 Scegli / cambia cartella</button>
-        <button class="btn" id="iExport">⬇ Scarica backup dati</button>
-        <button class="btn" id="iImport">⬆ Importa file dati (.json)</button>
-        <input type="file" id="iImportFile" accept=".json" class="hidden">
-      </div>
-    </div>
-    <div class="card">
       <h2>Dati dello studio (stampati in fattura)</h2>
       <div class="grid2" id="iStudio"></div>
+      <div class="row" style="margin-top:14px;align-items:center">
+        <div class="field"><label>Logo (in alto a destra nella fattura)</label><div id="iLogoPrev" class="muted"></div></div>
+        <button class="btn" id="iLogo">🖼 Carica logo</button>
+        <button class="btn danger" id="iLogoDel">Rimuovi logo</button>
+        <input type="file" id="iLogoFile" accept="image/png,image/jpeg" class="hidden">
+      </div>
     </div>
     <div class="card">
       <h2>Parametri fiscali</h2>
@@ -209,10 +235,33 @@ tbody tr:hover{background:#f7faf9}
         <button class="btn pri" id="iSave">Salva impostazioni</button>
       </div>
     </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <p class="muted">I dati sono salvati online nel tuo account e sono visibili solo a te. Scarica ogni tanto una copia di sicurezza sul PC. I PDF delle fatture vengono scaricati nella cartella Download.</p>
+      <div class="row">
+        <button class="btn pri" id="iExport">⬇ Scarica backup dati</button>
+        <button class="btn" id="iImport">⬆ Importa file dati (.json)</button>
+        <input type="file" id="iImportFile" accept=".json" class="hidden">
+      </div>
+    </div>
+    <div class="card">
+      <h2>Account</h2>
+      <p class="muted">Accesso come <b id="iEmail"></b></p>
+      <div class="row">
+        <div class="field"><label>Nuova password</label><input id="iPass" type="password" autocomplete="new-password" minlength="8"></div>
+        <div class="field"><label>Ripeti nuova password</label><input id="iPass2" type="password" autocomplete="new-password" minlength="8"></div>
+        <button class="btn" id="iPassSave">Cambia password</button>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <button class="btn danger" id="iDelAccount">Elimina account e tutti i dati</button>
+      </div>
+    </div>
   </section>
 </main>
+</div>
 <div id="modalRoot"></div>
 <div id="toast"></div>
+<script src="supabase.js"></script>
 
 <script>/** @license
  *
@@ -614,14 +663,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 //# sourceMappingURL=jspdf.umd.min.js.map
 </script>
 <script>
-const LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMsAAADeCAYAAACT4PQbAAAABGdBTUEAALGPC/xhBQAAAAlwSFlzAAAOwgAADsIBFShKgAAAMgxJREFUeF7tnQt327bWbe///3+3TZom6eP0lT5O27Rp2jrHn6d2prkEUxJlUzIpY42xB0CKBEFwLWy8SP2/646Oifjw4cP1//73v49b23B//r7r2LWii6VjElris537EBJo918Sulg6DgIhKAYwJoj0Ou2xl4Iulo6DSMK3Qvn333+vr66u7hwjMr52dLF0TEZ6GMLffvvt+vvvv79++/btrShacXSxdDwpSPhsaiGQ169fXz9//vz6hx9+uBURXgZwnHYp6GLpOIgUC4Yg3rx5c/3ZZ59dv3r16vo///nP7TGK5RLRxdIxCQoF/PXXX9dffPHFRiiff/759U8//XQrEo8Bx3iVXV7IffSNQIqRax1zjYeii6VjEiClQvjzzz+vX758ef3ixYtNU+z333+//e2+YgG7xNLuH9t3DnSxdExCkvPvv//eeBYE8+23317/888/m/0c8xCx7ALehGviwd6/f7+V7jlF08XScRA2dzS2f/755+sff/zx+t27d7eE9TiR8YcAT4Yonz17thl9U5Dm5VzoYunYi5bw9hkIs/8wRtypYtl3HGkymECTj5E3+kl4GfafUyigi6VjFBA4TWJmk4tON/v9nVB43hS05wniXOOrr77aDCTQ9EM0DDBMTXtOdLF0jAIyakCxOCoF8rdWLMcgz8s4ado/wqNgxDMP5usc6GLpuAMIm8YEJH0F7Ouvv77+7rvvNn0W+hKKJMViOBV5fMZp5uFFGEhAKHgV8gAeIs77ooulY4NtwtIX+XD9/v2762+++fqmCfTZxl6+fHFD2s9vt7/44tXmd2p/AIGz1ge7an6u15KdbUWgsc0KAZphdPIREPuzv3QudLF0bMiXQCx//PH7DTn/c/36NbX65xuhKBZCxEL8yy9fbzrgCkbcTfOuOKaAc+gn/fHHH1v9JbFLjKdAF0vHHfz1158bj/HixfNbD6JIEA+mYEpELzdzIIkxsexC+xsCwHMohPydeHqVc3qYLpaODWw+QdDvvvtmIwRFYYghmtbb0ERixIo0poiEfVwH83f3tWC/lsc/BrpYOjaQvL/++utGKJ999mzTxEIUKQy3Mb0MS17wLix7OURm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";
-const LS_KEY = "fatturazione_vet_dati";
-const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2},clienti:[],prestazioni:[],fatture:[]};
+const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:""},clienti:[],prestazioni:[],fatture:[]};
 
 let D = null;          // dati
-let dirHandle = null;  // cartella collegata
-let mode = "none";     // "folder" | "local" | "none"
-let folderMissing = false;
 let draft = null;      // fattura in compilazione
 
 /* ---------- utility ---------- */
@@ -637,73 +681,75 @@ const proper = s => String(s||"").toLowerCase().replace(/(^|[\s'’\-.])([a-zà-
 const safeName = s => String(s).replace(/[\\/:*?"<>|]/g,"").replace(/\s+/g," ").trim();
 function toast(msg, ms=2800){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),ms); }
 
-/* ---------- IndexedDB per ricordare la cartella ---------- */
-function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open("fatturazione-vet",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
-async function idbGet(k){ const db=await idb(); return new Promise(res=>{ const q=db.transaction("kv").objectStore("kv").get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>res(null); }); }
-async function idbSet(k,v){ const db=await idb(); return new Promise(res=>{ const tx=db.transaction("kv","readwrite"); tx.objectStore("kv").put(v,k); tx.oncomplete=()=>res(); tx.onerror=()=>res(); }); }
+/* ---------- Supabase: account e archivio online ---------- */
+const SUPABASE_URL = "https://xxtftwydmzxsaagsaqpj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_PPay-D-2iGu6lrJ9OKOu6A_1B7sU2Sy";
+const APP_URL = location.origin + location.pathname;
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
 
-const fsSupported = "showDirectoryPicker" in window;
+let user = null;       // utente collegato
+let rev = 0;           // revisione dell'archivio sul server
+let dirty = false;     // modifiche non ancora salvate online
+let loadedFor = null;  // id utente dei dati caricati
+const cacheKey = () => "fv_cache_" + user.id;
 
-async function readJSONFromDir(dir){
-  try { const fh = await dir.getFileHandle("dati.json"); const txt = await (await fh.getFile()).text(); return JSON.parse(txt); }
-  catch(e){ if (e.name==="NotFoundError") return null; throw e; }
+function setSync(state, msg){
+  const s = $("syncStatus");
+  s.className = state === "err" ? "err" : "";
+  s.textContent = state === "ok" ? "☁ salvato" : state === "busy" ? "⏳ salvataggio…" : state === "err" ? "⚠ " + (msg || "non salvato") : "";
+  s.title = state === "err" ? "Le modifiche sono al sicuro in questo browser e verranno salvate online appena possibile." : "";
 }
-async function writeFile(dir, path, data){
-  const parts = path.split("/"); let d = dir;
-  for (const p of parts.slice(0,-1)) d = await d.getDirectoryHandle(p,{create:true});
-  const fh = await d.getFileHandle(parts.at(-1),{create:true});
-  const w = await fh.createWritable(); await w.write(data); await w.close();
-}
+function writeCache(){ try { localStorage.setItem(cacheKey(), JSON.stringify({dati:D, rev, dirty})); } catch {} }
+function readCache(){ try { return JSON.parse(localStorage.getItem(cacheKey()) || "null"); } catch { return null; } }
+function downloadJSON(obj, name){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:"application/json"})); a.download=name; a.click(); }
 
-async function connectFolder(handle){
-  // la cartella esiste ancora? (se è stata spostata/rinominata le operazioni falliscono con NotFoundError)
-  try { await handle.keys().next(); } catch(e){ throw new Error("La cartella «" + handle.name + "» non è raggiungibile."); }
-  dirHandle = handle;
-  let loaded = await readJSONFromDir(handle);
-  if (!loaded && /^(pdf|backup|\d{4})$/i.test(handle.name)){
-    alert(`Hai scelto la cartella «${handle.name}».\nDevi scegliere invece la cartella principale, quella che contiene Fatturazione.html e dati.json (non la sottocartella PDF).`);
-    dirHandle = null; throw new DOMException("cartella errata","AbortError");
+async function loadArchive(){
+  setSync("busy");
+  const cache = readCache();
+  const {data, error} = await sb.from("archivi").select("dati, rev").eq("user_id", user.id).maybeSingle();
+  if (error){
+    if (cache){ D = migrate(cache.dati); rev = cache.rev; dirty = cache.dirty; setSync("err", "offline"); toast("Senza connessione: uso l'ultima copia salvata in questo browser.", 6000); return; }
+    throw error;
   }
-  if (!loaded){
-    const existing = D && (D.clienti.length || D.fatture.length);
-    if (existing && confirm("Nella cartella scelta non c'è un file dati.json.\nVuoi salvarci i dati attualmente aperti?")) loaded = D;
-    else if (!existing) loaded = structuredClone(DEFAULT_DATA);
-    else loaded = structuredClone(DEFAULT_DATA);
+  if (!data){
+    D = migrate(structuredClone(DEFAULT_DATA));
+    const ins = await sb.from("archivi").insert({user_id:user.id, dati:D}).select("rev").single();
+    if (ins.error) throw ins.error;
+    rev = ins.data.rev; dirty = false; writeCache(); setSync("ok"); return;
   }
-  D = migrate(loaded); mode = "folder";
-  await idbSet("dir", handle);
-  await save(true);
-  renderAll();
+  D = migrate(data.dati); rev = data.rev; dirty = false;
+  if (cache && cache.dirty){
+    if (cache.rev === data.rev){ D = migrate(cache.dati); dirty = true; writeCache(); save(); return; }
+    downloadJSON(cache.dati, `modifiche_non_salvate_${todayISO()}.json`);
+    alert("Alcune modifiche fatte in questo browser senza connessione non erano state salvate online, ma nel frattempo l'archivio è stato modificato da un altro dispositivo.\n\nHo caricato la versione online e scaricato le modifiche locali nel file «modifiche_non_salvate».");
+  }
+  writeCache(); setSync("ok");
 }
 
-async function pickFolder(){
-  if (!fsSupported){ alert("Questo browser non permette di salvare in una cartella. Apri il file con Microsoft Edge o Google Chrome."); return; }
-  try { const h = await window.showDirectoryPicker({id:"fatturazione",mode:"readwrite"}); await connectFolder(h); toast("Cartella collegata: " + h.name); }
-  catch(e){ if (e.name!=="AbortError") alert("Errore: " + e.message); }
+let saveChain = Promise.resolve(), retryTimer = null;
+function save(){
+  if (!user || !D) return saveChain;
+  dirty = true; writeCache();
+  saveChain = saveChain.then(pushNow);
+  return saveChain;
 }
-
-async function init(){
-  folderMissing = false;
-  if (fsSupported){
-    const h = await idbGet("dir");
-    if (h){
-      const p = await h.queryPermission({mode:"readwrite"});
-      if (p === "granted"){ try { await connectFolder(h); return; } catch(e){ console.warn(e); folderMissing = true; } }
-      dirHandle = h; mode = "none";
-      D = loadLocal() || structuredClone(DEFAULT_DATA);
-      renderAll(); return;
-    }
+async function pushNow(){
+  if (!dirty) return;
+  clearTimeout(retryTimer); setSync("busy");
+  const {data, error} = await sb.rpc("salva_archivio", {p_dati: D, p_rev: rev});
+  if (!error){ rev = data; dirty = false; writeCache(); setSync("ok"); return; }
+  if (/CONFLITTO/.test(error.message)){
+    downloadJSON(D, `modifiche_non_salvate_${todayISO()}.json`);
+    alert("L'archivio è stato modificato da un altro dispositivo o da un'altra finestra.\n\nRicarico la versione online; le modifiche di questa finestra sono state scaricate nel file «modifiche_non_salvate».");
+    dirty = false; writeCache(); await loadArchive(); renderAll(); return;
   }
-  const local = loadLocal();
-  D = migrate(local || structuredClone(DEFAULT_DATA));
-  mode = local ? "local" : "none";
-  renderAll();
+  console.error(error); setSync("err");
+  toast("⚠ Salvataggio online non riuscito: le modifiche restano in questo browser e riproverò a breve.", 6000);
+  retryTimer = setTimeout(()=>{ saveChain = saveChain.then(pushNow); }, 30000);
 }
-async function reconnect(){
-  try { const p = await dirHandle.requestPermission({mode:"readwrite"}); if (p==="granted"){ await connectFolder(dirHandle); toast("Cartella ricollegata ✔"); } }
-  catch(e){ alert("Impossibile ricollegare la cartella: "+e.message+"\nUsa «Scegli cartella»."); }
-}
-function loadLocal(){ try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
+window.addEventListener("online", ()=>{ if (dirty){ saveChain = saveChain.then(pushNow); } });
+window.addEventListener("beforeunload", e=>{ if (dirty){ e.preventDefault(); e.returnValue = ""; } });
+
 function migrate(d){
   d.impostazioni = Object.assign(structuredClone(DEFAULT_DATA.impostazioni), d.impostazioni||{});
   d.impostazioni.studio = Object.assign(structuredClone(DEFAULT_DATA.impostazioni.studio), d.impostazioni.studio||{});
@@ -711,20 +757,115 @@ function migrate(d){
   return d;
 }
 
-let saveChain = Promise.resolve();
-function save(force){
-  saveChain = saveChain.then(async ()=>{
-    const json = JSON.stringify(D, null, 1);
-    try { localStorage.setItem(LS_KEY, json); } catch {}
-    if (mode === "folder" && dirHandle){
-      try {
-        await writeFile(dirHandle, "dati.json", json);
-        const day = todayISO(); const last = await idbGet("lastBackup");
-        if (force || last !== day){ await writeFile(dirHandle, `backup/dati_${day}.json`, json); await idbSet("lastBackup", day); }
-      } catch(e){ console.error(e); toast("⚠ Errore nel salvataggio su cartella: " + e.message, 6000); }
-    } else if (mode === "none" && D) { mode = "local"; renderFolderStatus(); }
-  });
-  return saveChain;
+/* ---------- schermata di accesso ---------- */
+let authMode = "login";
+const AUTH = {
+  login:   {sub:"Accedi al tuo archivio", btn:"Accedi", pass:true, pass2:false, email:true},
+  signup:  {sub:"Crea un nuovo account", btn:"Registrati", pass:true, pass2:true, email:true},
+  forgot:  {sub:"Riceverai un'email con il link per scegliere una nuova password", btn:"Invia link", pass:false, pass2:false, email:true},
+  recover: {sub:"Scegli la nuova password", btn:"Salva nuova password", pass:true, pass2:true, email:false},
+};
+function authMsg(text, ok){ $("authMsg").innerHTML = text ? `<div class="msg ${ok?"ok":"err"}">${text}</div>` : ""; }
+function showAuth(m, msg, ok){
+  authMode = m; const c = AUTH[m];
+  $("app").classList.add("hidden"); $("authScreen").classList.remove("hidden");
+  $("authSub").textContent = c.sub; $("aSubmit").textContent = c.btn;
+  $("aEmailF").classList.toggle("hidden", !c.email); $("aPassF").classList.toggle("hidden", !c.pass); $("aPass2F").classList.toggle("hidden", !c.pass2);
+  $("aPass").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("aPass").value = ""; $("aPass2").value = "";
+  $("authLinks").innerHTML = m === "login" ? `<a data-m="signup">Crea un account</a><a data-m="forgot">Password dimenticata?</a>`
+    : m === "recover" ? "" : `<a data-m="login">← Torna all'accesso</a>`;
+  authMsg(msg, ok);
+  (c.email ? $("aEmail") : $("aPass")).focus();
+}
+$("authLinks").onclick = e=>{ const m = e.target.dataset.m; if (m) showAuth(m); };
+function authError(e){
+  const m = String(e?.message || e);
+  if (/Invalid login credentials/i.test(m)) return "Email o password non corretti.";
+  if (/Email not confirmed/i.test(m)) return "Devi prima confermare l'indirizzo email: apri il link che ti abbiamo inviato (controlla anche lo spam).";
+  if (/already registered|already been registered/i.test(m)) return "Esiste già un account con questa email. Usa «Password dimenticata?» se non ricordi la password.";
+  if (/at least|Password should|weak/i.test(m)) return "La password deve avere almeno 8 caratteri, con lettere e numeri.";
+  if (/rate limit|security purposes|too many/i.test(m)) return "Troppi tentativi ravvicinati: attendi qualche minuto e riprova.";
+  if (/different from the old/i.test(m)) return "La nuova password deve essere diversa da quella attuale.";
+  if (/Failed to fetch|NetworkError/i.test(m)) return "Nessuna connessione a internet.";
+  return "Errore: " + esc(m);
+}
+function checkPass(p1, p2){
+  if (p1.length < 8 || !/[a-z]/i.test(p1) || !/\d/.test(p1)) return "La password deve avere almeno 8 caratteri, con lettere e numeri.";
+  if (p1 !== p2) return "Le due password non coincidono.";
+  return "";
+}
+$("authForm").onsubmit = async e=>{
+  e.preventDefault();
+  const email = $("aEmail").value.trim().toLowerCase(), p1 = $("aPass").value, p2 = $("aPass2").value;
+  const btn = $("aSubmit"); btn.disabled = true; authMsg("");
+  try {
+    if (authMode === "login"){
+      const {error} = await sb.auth.signInWithPassword({email, password:p1}); if (error) throw error;
+    } else if (authMode === "signup"){
+      const bad = checkPass(p1, p2); if (bad){ authMsg(bad); return; }
+      const {data, error} = await sb.auth.signUp({email, password:p1, options:{emailRedirectTo: APP_URL}}); if (error) throw error;
+      if (data.user && data.user.identities && !data.user.identities.length) throw new Error("already registered");
+      if (!data.session) showAuth("login", `Ti abbiamo inviato un'email a <b>${esc(email)}</b>. Apri il link per confermare l'account, poi accedi qui. Controlla anche lo spam.`, true);
+    } else if (authMode === "forgot"){
+      const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: APP_URL}); if (error) throw error;
+      showAuth("login", `Se esiste un account con l'indirizzo <b>${esc(email)}</b>, riceverai a breve un'email con il link per scegliere una nuova password. Controlla anche lo spam.`, true);
+    } else if (authMode === "recover"){
+      const bad = checkPass(p1, p2); if (bad){ authMsg(bad); return; }
+      const {error} = await sb.auth.updateUser({password:p1}); if (error) throw error;
+      toast("Password aggiornata ✔"); authMode = "login"; await enterApp();
+    }
+  } catch(err){ authMsg(authError(err)); }
+  finally { btn.disabled = false; }
+};
+
+let entering = Promise.resolve();
+function enterApp(){ entering = entering.then(enterAppNow, enterAppNow); return entering; }
+async function enterAppNow(){
+  const {data:{session}} = await sb.auth.getSession();
+  if (!session){
+    user = null; loadedFor = null;
+    if (authMode === "recover") showAuth("forgot", "Il link non è più valido o è scaduto. Richiedine uno nuovo.");
+    else if ($("authScreen").classList.contains("hidden")) showAuth("login");
+    return;
+  }
+  if (authMode === "recover"){ showAuth("recover"); return; }
+  if (user && user.id === session.user.id && loadedFor === user.id && !$("app").classList.contains("hidden")) return;
+  user = session.user;
+  if (loadedFor !== user.id){
+    try { await loadArchive(); loadedFor = user.id; }
+    catch(e){ console.error(e); showAuth("login", authError(e)); return; }
+    draft = null;
+  }
+  $("authScreen").classList.add("hidden"); $("app").classList.remove("hidden");
+  $("userEmail").textContent = user.email;
+  renderAll();
+}
+sb.auth.onAuthStateChange((event)=>{
+  if (event === "PASSWORD_RECOVERY"){ setTimeout(()=>showAuth("recover"), 0); return; }
+  if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTimeout(enterApp, 0);
+});
+async function logout(){
+  if (dirty && !confirm("Ci sono modifiche non ancora salvate online. Se esci ora andranno perse.\n\nUscire comunque?")) return;
+  if (user) localStorage.removeItem(cacheKey());
+  dirty = false; loadedFor = null; D = null; user = null; closeModal();
+  await sb.auth.signOut({scope:"local"});
+  showAuth("login", "Sei uscito dall'account.", true);
+}
+$("btnLogout").onclick = logout;
+
+function initAuthFromUrl(){
+  const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+  const errDesc = h.get("error_description") || q.get("error_description");
+  if (h.get("type") === "recovery") authMode = "recover";
+  if (errDesc){
+    history.replaceState(null, "", APP_URL);
+    const expired = /expired|invalid/i.test(errDesc);
+    showAuth(expired ? "forgot" : "login", expired ? "Il link non è più valido o è scaduto. Richiedine uno nuovo." : "Errore: " + esc(errDesc));
+    return false;
+  }
+  if (h.get("type") === "signup") toast("Email confermata ✔ Benvenuto!", 4000);
+  return true;
 }
 
 /* ---------- calcoli ---------- */
@@ -765,7 +906,8 @@ function buildPDF(f){
   doc.text(st.nome || "", M, y);
   doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(60);
   [st.indirizzo, [st.telefono, st.email].filter(Boolean).join("   "), st.fiscale, st.domicilio].filter(Boolean).forEach((t,i)=>doc.text(t, M, y + 6 + i*4.3));
-  try { doc.addImage(LOGO, "PNG", W - M - 26, 10, 26, 28.4); } catch {}
+  const logo = S.logo;
+  if (logo){ try { const ip = doc.getImageProperties(logo); let w = 26, h = w * ip.height / ip.width; if (h > 30){ h = 30; w = h * ip.width / ip.height; } doc.addImage(logo, "PNG", W - M - w, 10, w, h); } catch {} }
   y = 50;
   doc.setDrawColor(...green); doc.setLineWidth(0.6); doc.line(M, y, W-M, y);
 
@@ -835,11 +977,7 @@ async function savePDF(f, openWin){
   const blob = doc.output("blob");
   const name = pdfFileName(f);
   let where = "";
-  if (mode === "folder" && dirHandle){
-    try { await writeFile(dirHandle, `PDF/${f.anno}/${name}`, blob); where = `PDF\\${f.anno}\\${name}`; }
-    catch(e){ alert("Non sono riuscito a salvare il PDF nella cartella: " + e.message + "\nLo scarico come download."); }
-  }
-  if (!where){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); where = "Download\\" + name; }
+  { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); where = "Download\\" + name; }
   const url = URL.createObjectURL(blob);
   if (openWin) window.open(url, "_blank");
   return where;
@@ -856,7 +994,7 @@ function invoiceHTML(f){
   body{margin:0;font-family:Helvetica,Arial,sans-serif;color:#1e1e1e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .page{width:210mm;height:296mm;padding:12mm 18mm 0;position:relative}
   h1{color:#2f7d6d;font-size:16pt;margin:3mm 0 2mm} .studio{font-size:8.5pt;color:#3c3c3c;line-height:1.5}
-  .logo{position:absolute;right:18mm;top:10mm;width:26mm}
+  .logo{position:absolute;right:18mm;top:10mm;max-width:26mm;max-height:30mm}
   hr{border:0;border-top:.6mm solid #2f7d6d;margin:7mm 0 6mm}
   .head{display:flex;justify-content:space-between;align-items:flex-start}
   .fatt b{font-size:18pt;display:block;margin-bottom:2mm} .fatt{font-size:11pt;line-height:1.6}
@@ -869,7 +1007,7 @@ function invoiceHTML(f){
   .tot .big{font-size:13pt;font-weight:bold;border-top:.4mm solid #1e1e1e;margin-top:1mm;padding-top:2.5mm}
   .note{position:absolute;left:18mm;right:18mm;bottom:14mm;font-size:8pt;color:#5a5a5a;line-height:1.45}
   </style></head><body><div class="page">
-  <img class="logo" src="${LOGO}">
+  ${S.logo ? `<img class="logo" src="${S.logo}">` : ""}
   <h1>${esc(st.nome)}</h1>
   <div class="studio">${[st.indirizzo, [st.telefono, st.email].filter(Boolean).join("&nbsp;&nbsp; "), st.fiscale, st.domicilio].filter(Boolean).map(x=>x.includes("&nbsp;")?x:esc(x)).join("<br>")}</div>
   <hr>
@@ -1069,7 +1207,6 @@ async function saveInvoice(){
   if (t.lines.some(l=>!l.totale) && !confirm("Una o più prestazioni hanno importo zero. Continuare?")) return;
   const dup = D.fatture.find(f=>f.anno===anno && f.numero===+draft.numero && f.id!==draft.id);
   if (dup){ alert(`Numero fattura ${draft.numero}/${anno} già presente in archivio!`); return; }
-  if (mode !== "folder" && !confirm("Nessuna cartella collegata: i dati restano solo in questo browser e il PDF verrà scaricato nella cartella Download.\n\nConsigliato: collega una cartella da Impostazioni.\n\nContinuare comunque?")) return;
   // aggiorna i dati cliente in anagrafica se modificati nel frattempo
   if (draft.clienteId){ const c = D.clienti.find(c=>c.id===draft.clienteId); if (c) draft.cliente = structuredClone(c); }
   const rec = {id: draft.id || uid("f"), numero:+draft.numero, anno, data:draft.data, clienteId:draft.clienteId, cliente:draft.cliente,
@@ -1078,10 +1215,6 @@ async function saveInvoice(){
   rec.pdf = pdfFileName(rec);
   if (draft.id){
     const i = D.fatture.findIndex(f=>f.id===draft.id);
-    const old = D.fatture[i];
-    if (old && old.pdf && old.pdf !== rec.pdf && dirHandle && mode==="folder"){
-      try { const d = await (await dirHandle.getDirectoryHandle("PDF")).getDirectoryHandle(String(old.anno)); await d.removeEntry(old.pdf); } catch {}
-    }
     D.fatture[i] = rec;
   } else D.fatture.push(rec);
   await save();
@@ -1140,7 +1273,7 @@ async function delInvoice(id){
   const f = D.fatture.find(f=>f.id===id);
   if (!confirm(`Eliminare definitivamente la fattura ${f.numero}/${f.anno} di ${f.cliente.nome}?`)) return;
   D.fatture = D.fatture.filter(x=>x.id!==id); await save(); renderStorico(); if (!draft.id && draft.data) { draft.numero = nextNumber(+draft.data.slice(0,4)); $("fNum").value = draft.numero; } renderUltima();
-  toast("Fattura eliminata (il PDF già salvato resta nella cartella)");
+  toast("Fattura eliminata (un eventuale PDF già scaricato resta sul PC)");
 }
 $("sCsv").onclick = ()=>{
   const a = $("sAnno").value;
@@ -1291,57 +1424,78 @@ function renderImpostazioni(){
   const S = D.impostazioni;
   $("iStudio").innerHTML = SF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="is_${k}" value="${esc(S.studio[k])}"></div>`).join("");
   $("iCnp").value = S.cnpPerc; $("iSoglia").value = S.bolloSoglia; $("iBollo").value = S.bolloImporto;
-  $("iFolderInfo").innerHTML = mode==="folder"
-    ? `Cartella collegata: <b>${esc(dirHandle.name)}</b>. I dati sono nel file <b>dati.json</b>, i PDF in <b>PDF\\anno</b>, una copia di sicurezza giornaliera in <b>backup</b>.`
-    : `Nessuna cartella collegata. ${fsSupported ? "Scegli la cartella dove salvare dati e PDF (es. quella di OneDrive «Fatture»)." : "⚠ Questo browser non supporta il salvataggio in cartella: usa Microsoft Edge o Google Chrome."}`;
+  $("iLogoPrev").innerHTML = S.logo ? `<img class="logoPrev" src="${S.logo}" alt="logo">` : "Nessun logo";
+  $("iLogoDel").classList.toggle("hidden", !S.logo);
+  $("iEmail").textContent = user ? user.email : "";
 }
 $("iSave").onclick = ()=>{
   const S = D.impostazioni;
   SF.forEach(([k])=>S.studio[k] = $("is_"+k).value.trim());
   S.cnpPerc = r2($("iCnp").value); S.bolloSoglia = r2($("iSoglia").value); S.bolloImporto = r2($("iBollo").value);
-  save(); renderTotals(); toast("Impostazioni salvate");
+  save(); renderTotals(); renderBanner(); toast("Impostazioni salvate");
 };
-$("iFolder").onclick = pickFolder;
-$("iExport").onclick = ()=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,1)],{type:"application/json"})); a.download=`dati_fatturazione_${todayISO()}.json`; a.click(); };
+$("iLogo").onclick = ()=> $("iLogoFile").click();
+$("iLogoFile").onchange = async e=>{
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
+    const k = Math.min(1, 500 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth*k); cv.height = Math.round(img.naturalHeight*k);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    D.impostazioni.logo = cv.toDataURL("image/png"); save(); renderImpostazioni(); toast("Logo salvato");
+  } catch(err){ alert("Immagine non valida: usa un file PNG o JPG."); }
+};
+$("iLogoDel").onclick = ()=>{ if (!confirm("Rimuovere il logo dalle fatture?")) return; D.impostazioni.logo = ""; save(); renderImpostazioni(); };
+$("iExport").onclick = ()=> downloadJSON(D, `dati_fatturazione_${todayISO()}.json`);
 $("iImport").onclick = ()=> $("iImportFile").click();
 $("iImportFile").onchange = async e=>{
   const f = e.target.files[0]; if (!f) return;
   try { const d = JSON.parse(await f.text()); if (!d.clienti || !d.fatture) throw new Error("file non valido");
     if (!confirm(`Sostituire i dati attuali con quelli del file?\n(${d.clienti.length} clienti, ${d.prestazioni?.length||0} prestazioni, ${d.fatture.length} fatture)`)) return;
-    D = migrate(d); await save(true); renderAll(); toast("Dati importati");
+    const logo = D.impostazioni.logo;
+    D = migrate(d); if (!D.impostazioni.logo && logo) D.impostazioni.logo = logo;
+    draft = null; await save(); renderAll(); toast("Dati importati");
   } catch(err){ alert("Importazione non riuscita: " + err.message); }
   e.target.value = "";
 };
+$("iPassSave").onclick = async ()=>{
+  const bad = checkPass($("iPass").value, $("iPass2").value); if (bad){ alert(bad); return; }
+  const {error} = await sb.auth.updateUser({password: $("iPass").value});
+  if (error){ alert(authError(error).replace(/<[^>]+>/g,"")); return; }
+  $("iPass").value = $("iPass2").value = ""; toast("Password cambiata ✔");
+};
+$("iDelAccount").onclick = async ()=>{
+  if (!confirm("Vuoi eliminare il tuo account?\n\nVerranno cancellati DEFINITIVAMENTE clienti, fatture, tariffario e impostazioni. L'operazione non si può annullare.\n\nPrima di procedere verrà scaricata una copia di backup.")) return;
+  downloadJSON(D, `dati_fatturazione_${todayISO()}_prima_eliminazione.json`);
+  if (prompt("Per confermare scrivi ELIMINA") !== "ELIMINA"){ toast("Eliminazione annullata"); return; }
+  const {error} = await sb.rpc("elimina_account");
+  if (error){ alert("Eliminazione non riuscita: " + error.message); return; }
+  localStorage.removeItem(cacheKey()); dirty = false; loadedFor = null; D = null; user = null;
+  await sb.auth.signOut({scope:"local"});
+  showAuth("login", "Account e dati eliminati.", true);
+};
 
 /* ---------- generale ---------- */
-function renderFolderStatus(){
-  $("folderStatus").textContent = mode==="folder" ? `📁 ${dirHandle.name}` : mode==="local" ? "⚠ dati solo nel browser" : "";
-  const b = $("folderBanner");
-  if (mode==="folder"){ b.innerHTML = ""; return; }
-  if (dirHandle && fsSupported && folderMissing){
-    b.innerHTML = `<div class="banner warn">⚠ La cartella <b>${esc(dirHandle.name)}</b> non si trova più (spostata, rinominata o OneDrive non ancora sincronizzato?). Sceglila di nuovo.
-      <button class="btn pri" onclick="pickFolder()">Scegli cartella</button></div>`;
-  } else if (dirHandle && fsSupported){
-    b.innerHTML = `<div class="banner warn">🔒 Per motivi di sicurezza il browser chiede di riautorizzare l'accesso alla cartella <b>${esc(dirHandle.name)}</b> a ogni apertura.
-      <button class="btn pri" onclick="reconnect()">Consenti accesso alla cartella</button></div>`;
-  } else {
-    b.innerHTML = `<div class="banner warn">${fsSupported ? `📁 Primo avvio: clicca «Scegli cartella» e seleziona la cartella dei dati, quella che contiene il file <b>dati.json</b> (non la sottocartella PDF).
-      <button class="btn pri" onclick="pickFolder()">Scegli cartella</button>` : "⚠ Apri questo file con Microsoft Edge o Google Chrome per poter salvare automaticamente dati e PDF in una cartella."}</div>`;
-  }
+function renderBanner(){
+  const b = $("folderBanner"), S = D.impostazioni;
+  if (!S.studio.nome && !D.clienti.length && !D.fatture.length){
+    b.innerHTML = `<div class="banner warn">👋 Benvenuto! Prima di emettere fatture inserisci i dati del tuo studio (e, se vuoi, il logo) in Impostazioni. Se hai già un file di dati (.json) puoi importarlo da lì.
+      <button class="btn pri" onclick="showTab('impostazioni')">Vai alle impostazioni</button></div>`;
+  } else b.innerHTML = "";
 }
-function renderAll(){ if (!draft || !draft.id) newDraft(); renderFolderStatus(); renderDraft(); renderStorico(); renderClienti(); renderTariffario(); renderImpostazioni(); }
+function renderAll(){ if (!draft || !draft.id) newDraft(); renderBanner(); renderDraft(); renderStorico(); renderClienti(); renderTariffario(); renderImpostazioni(); }
 function showTab(t){
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active", b.dataset.tab===t));
   document.querySelectorAll("main > section").forEach(s=>s.classList.toggle("hidden", s.id!=="tab-"+t));
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "2.0.0";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));
 }
-init();
+if (initAuthFromUrl()) enterApp();
 </script>
 </body>
 </html>

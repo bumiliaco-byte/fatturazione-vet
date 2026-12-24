@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0 — 24/12/2026
+
+App condivisibile con altri veterinari.
+
+- Registrazione con email, accesso, recupero password via email, cambio password ed eliminazione account.
+- Dati (clienti, storico fatture, tariffario, impostazioni) salvati nel cloud Supabase, separati per account con regole RLS.
+- Salvataggio con controllo dei conflitti tra più dispositivi.
+- PDF generati e scaricati dal browser; importazione di un vecchio `dati.json`.
+
 ## 1.0.0 — 24/12/2026
 
 Prima versione pubblicata (sostituisce il file Excel `Fatturazione 2025.xlsm`).
