@@ -1380,7 +1380,7 @@ function renderStorico(){
   $("sBody").innerHTML = list.slice(0,1500).map(f=>`<tr>
     <td class="num">${f.numero}/${f.anno}</td><td>${fmtDate(f.data)}</td><td>${esc(f.cliente.nome)}</td><td class="num">€ ${eur(f.totale)}</td>
     <td>${f.storico ? '<span class="tag" title="Importata dal vecchio Excel: dettaglio prestazioni non disponibile">da Excel</span>' : ""}${f.invii && f.invii.length ? `<span class="tag" title="${esc(f.invii.map(i=>"Inviata il " + fmtDate(i.data.slice(0,10)) + " a " + i.a).join("\n"))}">✉ inviata</span>` : ""}</td>
-    <td style="text-align:right">${f.storico ? "" : `<button class="btn sm" onclick="printInvoice(D.fatture.find(x=>x.id==='${f.id}'))">🖨 Stampa</button>
+    <td style="text-align:right;white-space:nowrap">${f.storico ? "" : `<button class="btn sm" onclick="printInvoice(D.fatture.find(x=>x.id==='${f.id}'))">🖨 Stampa</button>
       <button class="btn sm" onclick="reprint('${f.id}')">📄 PDF</button>
       <button class="btn sm" onclick="sendInvoiceDialog('${f.id}')" title="Invia la fattura al cliente via email">✉ Invia</button>
       <button class="btn sm" onclick="editInvoice('${f.id}')">Modifica</button>`}
@@ -1678,7 +1678,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.3.0";
+const APP_VERSION = "2.3.1";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));

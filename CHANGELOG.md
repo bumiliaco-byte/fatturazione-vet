@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1 — 24/12/2026
+
+- Storico: i pulsanti di azione restano su una sola riga.
+
 ## 2.3.0 — 24/12/2026
 
 - Modalità di pagamento (Contanti, POS / carta, Bonifico, Assegno) obbligatoria in fattura e stampata nel PDF; valore predefinito in Impostazioni.
