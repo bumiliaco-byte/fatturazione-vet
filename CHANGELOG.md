@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 — 24/12/2026
+
+- Corretto: dopo il link di recupero, il pulsante «Salva nuova password» non faceva nulla.
+
 ## 2.0.0 — 24/12/2026
 
 App condivisibile con altri veterinari.

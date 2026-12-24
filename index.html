@@ -770,7 +770,7 @@ function showAuth(m, msg, ok){
   authMode = m; const c = AUTH[m];
   $("app").classList.add("hidden"); $("authScreen").classList.remove("hidden");
   $("authSub").textContent = c.sub; $("aSubmit").textContent = c.btn;
-  $("aEmailF").classList.toggle("hidden", !c.email); $("aPassF").classList.toggle("hidden", !c.pass); $("aPass2F").classList.toggle("hidden", !c.pass2);
+  $("aEmailF").classList.toggle("hidden", !c.email); $("aEmail").required = c.email; $("aPassF").classList.toggle("hidden", !c.pass); $("aPass2F").classList.toggle("hidden", !c.pass2);
   $("aPass").autocomplete = m === "login" ? "current-password" : "new-password";
   $("aPass").value = ""; $("aPass2").value = "";
   $("authLinks").innerHTML = m === "login" ? `<a data-m="signup">Crea un account</a><a data-m="forgot">Password dimenticata?</a>`
@@ -1490,7 +1490,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.0.0";
+const APP_VERSION = "2.0.1";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));
