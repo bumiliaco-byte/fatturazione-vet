@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.2 — 24/12/2026
+
+- Impostazioni: dati dello studio e parametri fiscali si salvano automaticamente; rimosso il pulsante «Salva impostazioni».
+- Corretto: caricando o rimuovendo il logo si perdevano i dati dello studio non ancora salvati.
+- Corretto: una modifica fatta mentre era in corso il salvataggio precedente poteva non essere salvata online.
+
 ## 2.0.1 — 24/12/2026
 
 - Corretto: dopo il link di recupero, il pulsante «Salva nuova password» non faceva nulla.

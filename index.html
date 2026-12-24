@@ -218,6 +218,7 @@ tbody tr:hover{background:#f7faf9}
   <section id="tab-impostazioni" class="hidden">
     <div class="card">
       <h2>Dati dello studio (stampati in fattura)</h2>
+      <p class="muted">Le modifiche di questa pagina si salvano automaticamente quando esci da ciascun campo.</p>
       <div class="grid2" id="iStudio"></div>
       <div class="row" style="margin-top:14px;align-items:center">
         <div class="field"><label>Logo (in alto a destra nella fattura)</label><div id="iLogoPrev" class="muted"></div></div>
@@ -232,7 +233,6 @@ tbody tr:hover{background:#f7faf9}
         <div class="field"><label>Contributo CNP %</label><input id="iCnp" type="number" step="0.01"></div>
         <div class="field"><label>Bollo se totale superiore a €</label><input id="iSoglia" type="number" step="0.01"></div>
         <div class="field"><label>Importo bollo €</label><input id="iBollo" type="number" step="0.01"></div>
-        <button class="btn pri" id="iSave">Salva impostazioni</button>
       </div>
     </div>
     <div class="card">
@@ -726,18 +726,24 @@ async function loadArchive(){
   writeCache(); setSync("ok");
 }
 
-let saveChain = Promise.resolve(), retryTimer = null;
+let saveChain = Promise.resolve(), retryTimer = null, changeSeq = 0;
 function save(){
   if (!user || !D) return saveChain;
-  dirty = true; writeCache();
+  dirty = true; changeSeq++; writeCache();
   saveChain = saveChain.then(pushNow);
   return saveChain;
 }
 async function pushNow(){
   if (!dirty) return;
   clearTimeout(retryTimer); setSync("busy");
-  const {data, error} = await sb.rpc("salva_archivio", {p_dati: D, p_rev: rev});
-  if (!error){ rev = data; dirty = false; writeCache(); setSync("ok"); return; }
+  const seq = changeSeq;
+  const {data, error} = await sb.rpc("salva_archivio", {p_dati: structuredClone(D), p_rev: rev});
+  if (!error){
+    rev = data;
+    // modifiche arrivate durante l'invio: restano da salvare (le invia il prossimo pushNow già in coda)
+    if (changeSeq === seq){ dirty = false; setSync("ok"); }
+    writeCache(); return;
+  }
   if (/CONFLITTO/.test(error.message)){
     downloadJSON(D, `modifiche_non_salvate_${todayISO()}.json`);
     alert("L'archivio è stato modificato da un altro dispositivo o da un'altra finestra.\n\nRicarico la versione online; le modifiche di questa finestra sono state scaricate nel file «modifiche_non_salvate».");
@@ -1428,12 +1434,18 @@ function renderImpostazioni(){
   $("iLogoDel").classList.toggle("hidden", !S.logo);
   $("iEmail").textContent = user ? user.email : "";
 }
-$("iSave").onclick = ()=>{
+function readImpostazioni(){
   const S = D.impostazioni;
-  SF.forEach(([k])=>S.studio[k] = $("is_"+k).value.trim());
+  SF.forEach(([k])=>{ const el = $("is_"+k); if (el) S.studio[k] = el.value.trim(); });
   S.cnpPerc = r2($("iCnp").value); S.bolloSoglia = r2($("iSoglia").value); S.bolloImporto = r2($("iBollo").value);
+}
+function saveImpostazioni(){
+  const before = JSON.stringify(D.impostazioni);
+  readImpostazioni();
+  if (JSON.stringify(D.impostazioni) === before) return;
   save(); renderTotals(); renderBanner(); toast("Impostazioni salvate");
-};
+}
+["iStudio","iCnp","iSoglia","iBollo"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
 $("iLogo").onclick = ()=> $("iLogoFile").click();
 $("iLogoFile").onchange = async e=>{
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1442,10 +1454,10 @@ $("iLogoFile").onchange = async e=>{
     const k = Math.min(1, 500 / Math.max(img.naturalWidth, img.naturalHeight));
     const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth*k); cv.height = Math.round(img.naturalHeight*k);
     cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-    D.impostazioni.logo = cv.toDataURL("image/png"); save(); renderImpostazioni(); toast("Logo salvato");
+    readImpostazioni(); D.impostazioni.logo = cv.toDataURL("image/png"); save(); renderImpostazioni(); renderBanner(); toast("Logo salvato");
   } catch(err){ alert("Immagine non valida: usa un file PNG o JPG."); }
 };
-$("iLogoDel").onclick = ()=>{ if (!confirm("Rimuovere il logo dalle fatture?")) return; D.impostazioni.logo = ""; save(); renderImpostazioni(); };
+$("iLogoDel").onclick = ()=>{ if (!confirm("Rimuovere il logo dalle fatture?")) return; readImpostazioni(); D.impostazioni.logo = ""; save(); renderImpostazioni(); };
 $("iExport").onclick = ()=> downloadJSON(D, `dati_fatturazione_${todayISO()}.json`);
 $("iImport").onclick = ()=> $("iImportFile").click();
 $("iImportFile").onchange = async e=>{
@@ -1490,7 +1502,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.0.1";
+const APP_VERSION = "2.0.2";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));
