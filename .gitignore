@@ -1,0 +1,13 @@
+# Dati personali: NON devono MAI finire nel repository pubblico
+dati.json
+dati*.json
+backup/
+PDF/
+*.pdf
+*.csv
+config.json
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
