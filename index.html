@@ -126,6 +126,10 @@ tbody tr:hover{background:#f7faf9}
         </div>
         <button class="btn" id="fNuovoCliente">+ Nuovo cliente</button>
       </div>
+      <div class="row" style="margin-top:8px;align-items:flex-end">
+        <div class="field" style="width:200px"><label>Pagamento</label><select id="fPag"></select></div>
+        <label class="muted" style="display:flex;gap:6px;align-items:center;margin-bottom:9px" title="Il cliente ha chiesto che questa spesa non sia comunicata al Sistema Tessera Sanitaria (730 precompilato)"><input type="checkbox" id="fOpp"> Il cliente si oppone all'invio al Sistema TS</label>
+      </div>
       <div id="fUltima" class="muted" style="margin-top:8px"></div>
       <div id="fClienteBox"></div>
     </div>
@@ -233,6 +237,7 @@ tbody tr:hover{background:#f7faf9}
         <div class="field"><label>Contributo CNP %</label><input id="iCnp" type="number" step="0.01"></div>
         <div class="field"><label>Bollo se totale superiore a €</label><input id="iSoglia" type="number" step="0.01"></div>
         <div class="field"><label>Importo bollo €</label><input id="iBollo" type="number" step="0.01"></div>
+        <div class="field" style="width:220px"><label>Pagamento predefinito</label><select id="iPag"></select></div>
       </div>
     </div>
     <div class="card">
@@ -246,7 +251,7 @@ tbody tr:hover{background:#f7faf9}
     </div>
     <div class="card">
       <h2>Backup</h2>
-      <p class="muted">I dati sono salvati online nel tuo account e sono visibili solo a te. Salva ogni tanto una copia di sicurezza sul PC: il file contiene clienti, tariffario, tutte le fatture e le impostazioni (compreso il logo) e si può reimportare con «Importa file dati».</p>
+      <p class="muted">I dati sono salvati online nel tuo account e sono visibili solo a te. Su questo PC l'app salva da sola un backup ogni settimana nella cartella scelta (tiene gli ultimi 8); puoi salvarne uno anche ora. Il file contiene clienti, tariffario, tutte le fatture e le impostazioni (compreso il logo) e si può reimportare con «Importa file dati».</p>
       <div class="row">
         <button class="btn pri" id="iExport">⬇ Salva backup dati</button>
         <button class="btn" id="iImport">⬆ Importa file dati (.json)</button>
@@ -672,7 +677,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 //# sourceMappingURL=jspdf.umd.min.js.map
 </script>
 <script>
-const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:""},clienti:[],prestazioni:[],fatture:[]};
+const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:"",pagamento:""},clienti:[],prestazioni:[],fatture:[]};
+// modalità di pagamento (tutte tracciabili tranne i contanti: serve per la detrazione e per il Sistema TS)
+const PAGAMENTI = ["Contanti", "POS / carta", "Bonifico", "Assegno"];
+const pagOptions = (sel, empty) => `<option value="">${empty}</option>` + PAGAMENTI.map(p=>`<option ${p===sel?"selected":""}>${p}</option>`).join("");
 
 let D = null;          // dati
 let draft = null;      // fattura in compilazione
@@ -856,6 +864,7 @@ async function enterAppNow(){
   $("authScreen").classList.add("hidden"); $("app").classList.remove("hidden");
   $("userEmail").textContent = user.email;
   renderAll();
+  checkAutoBackup();
 }
 sb.auth.onAuthStateChange((event)=>{
   if (event === "PASSWORD_RECOVERY"){ setTimeout(()=>showAuth("recover"), 0); return; }
@@ -934,6 +943,7 @@ function buildPDF(f){
   doc.setFontSize(11); doc.setFont("helvetica","normal");
   doc.text(`Numero: ${f.numero}/${f.anno}`, M, y + 8);
   doc.text(`Data: ${fmtDate(f.data)}`, M, y + 14);
+  if (f.pagamento) doc.text(`Pagamento: ${f.pagamento}`, M, y + 20);
 
   const bx = 110, bw = W - M - bx;
   doc.setFillColor(244,248,247); doc.setDrawColor(210); doc.setLineWidth(0.2);
@@ -945,7 +955,7 @@ function buildPDF(f){
   doc.text(doc.splitTextToSize(f.cliente.nome || "", bw - 8)[0], bx + 4, y + 4);
   doc.setFont("helvetica","normal"); doc.setFontSize(10);
   cl.forEach((t,i)=>doc.text(t, bx + 4, y + 9.5 + i*5));
-  y = Math.max(y + 24, y - 7 + bh + 10);
+  y = Math.max(y + (f.pagamento ? 29 : 24), y - 7 + bh + 10);
 
   // tabella
   const cols = [{t:"Descrizione",x:M,w:92},{t:"Imponibile",x:M+92,w:26,r:1},{t:`CNP ${S.cnpPerc}%`,x:M+118,w:22,r:1},{t:"Totale",x:M+140,w:W-2*M-140,r:1}];
@@ -1062,7 +1072,7 @@ function invoiceHTML(f){
   body{margin:0;font-family:Helvetica,Arial,sans-serif;color:#1e1e1e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .page{width:210mm;height:296mm;padding:12mm 18mm 0;position:relative}
   h1{color:#2f7d6d;font-size:16pt;margin:3mm 0 2mm} .studio{font-size:8.5pt;color:#3c3c3c;line-height:1.5}
-  .logo{position:absolute;right:18mm;top:10mm;max-width:26mm;max-height:30mm}
+  .logo{position:absolute;right:18mm;top:10mm;max-width:45mm;max-height:25mm}
   hr{border:0;border-top:.6mm solid #2f7d6d;margin:7mm 0 6mm}
   .head{display:flex;justify-content:space-between;align-items:flex-start}
   .fatt b{font-size:18pt;display:block;margin-bottom:2mm} .fatt{font-size:11pt;line-height:1.6}
@@ -1079,7 +1089,7 @@ function invoiceHTML(f){
   <h1>${esc(st.nome)}</h1>
   <div class="studio">${[st.indirizzo, [st.telefono, st.email].filter(Boolean).join("&nbsp;&nbsp; "), st.fiscale, st.domicilio].filter(Boolean).map(x=>x.includes("&nbsp;")?x:esc(x)).join("<br>")}</div>
   <hr>
-  <div class="head"><div class="fatt"><b>FATTURA</b>Numero: ${f.numero}/${f.anno}<br>Data: ${fmtDate(f.data)}</div>
+  <div class="head"><div class="fatt"><b>FATTURA</b>Numero: ${f.numero}/${f.anno}<br>Data: ${fmtDate(f.data)}${f.pagamento ? `<br>Pagamento: ${esc(f.pagamento)}` : ""}</div>
   <div class="cli"><small>INTESTATARIO</small><b>${esc(c.nome)}</b><br>${clienteLines(c).map(esc).join("<br>")}</div></div>
   <table><thead><tr><th>Descrizione</th><th class="n" style="width:26mm">Imponibile</th><th class="n" style="width:22mm">CNP ${S.cnpPerc}%</th><th class="n" style="width:24mm">Totale</th></tr></thead><tbody>${rows}</tbody></table>
   <div class="tot"><div><span>Totale imponibile</span><span>€ ${eur(t.imponibile)}</span></div><div><span>Contributo CNP ${S.cnpPerc}%</span><span>€ ${eur(t.cnp)}</span></div>
@@ -1152,11 +1162,12 @@ function sendInvoiceDialog(id){
 /* ---------- NUOVA FATTURA ---------- */
 function newDraft(){
   const anno = new Date().getFullYear();
-  draft = {id:null, numero: nextNumber(anno), data: todayISO(), clienteId:null, cliente:null, righe:[{descrizione:"",qta:1,prezzo:""}]};
+  draft = {id:null, numero: nextNumber(anno), data: todayISO(), clienteId:null, cliente:null, righe:[{descrizione:"",qta:1,prezzo:""}], pagamento: D.impostazioni.pagamento || "", opposizioneTS:false};
 }
 function renderDraft(){
   $("fTitle").textContent = draft.id ? `Modifica fattura n. ${draft.numero}` : "Nuova fattura";
   $("fNum").value = draft.numero; $("fData").value = fmtDate(draft.data); renderUltima();
+  $("fPag").innerHTML = pagOptions(draft.pagamento, "— scegli —"); $("fOpp").checked = !!draft.opposizioneTS;
   $("fCliente").value = draft.cliente ? draft.cliente.nome : "";
   renderClienteBox(); renderLines(); renderTotals();
 }
@@ -1272,6 +1283,8 @@ function renderUltima(){
   $("fUltima").innerHTML = html;
 }
 $("fReset").onclick = ()=>{ if (confirm("Svuotare la fattura in compilazione?")){ newDraft(); renderDraft(); } };
+$("fPag").onchange = e => { draft.pagamento = e.target.value; };
+$("fOpp").onchange = e => { draft.opposizioneTS = e.target.checked; };
 $("fNuovoCliente").onclick = ()=> editCliente(null, true);
 
 // autocompletamento cliente
@@ -1316,6 +1329,7 @@ async function saveInvoice(){
   if (!t.lines.length){ alert("Attenzione! Non hai inserito nessuna prestazione."); return; }
   if (t.lines.some(l=>!l.descrizione.trim())){ alert("C'è una riga con prezzo ma senza descrizione."); return; }
   if (t.lines.some(l=>!l.totale) && !confirm("Una o più prestazioni hanno importo zero. Continuare?")) return;
+  if (!draft.pagamento){ alert("Indica la modalità di pagamento (serve al cliente per la detrazione e per il Sistema TS)."); $("fPag").focus(); return; }
   const dup = D.fatture.find(f=>f.anno===anno && f.numero===+draft.numero && f.id!==draft.id);
   if (dup){ alert(`Numero fattura ${draft.numero}/${anno} già presente in archivio!`); return; }
   await pdfDirPerm(true); // chiede subito l'accesso alla cartella PDF, finché vale il clic su «Salva»
@@ -1323,7 +1337,7 @@ async function saveInvoice(){
   if (draft.clienteId){ const c = D.clienti.find(c=>c.id===draft.clienteId); if (c) draft.cliente = structuredClone(c); }
   const rec = {id: draft.id || uid("f"), numero:+draft.numero, anno, data:draft.data, clienteId:draft.clienteId, cliente:draft.cliente,
     righe: t.lines.map(l=>({descrizione:l.descrizione.trim(), qta:Number(l.qta)||1, prezzo:r2(l.prezzo)})),
-    imponibile:t.imponibile, cnp:t.cnp, bollo:t.bollo, totale:t.totale, creata:new Date().toISOString()};
+    imponibile:t.imponibile, cnp:t.cnp, bollo:t.bollo, totale:t.totale, pagamento:draft.pagamento, opposizioneTS:!!draft.opposizioneTS, creata:new Date().toISOString()};
   rec.pdf = pdfFileName(rec);
   let old = null;
   if (draft.id){
@@ -1344,7 +1358,7 @@ async function saveInvoice(){
 $("fSave").onclick = saveInvoice;
 $("fPreview").onclick = ()=>{
   const t = calc(draft.righe);
-  const f = {numero:draft.numero||"?", anno:+String(draft.data).slice(0,4), data:draft.data, cliente:draft.cliente||{nome:"(cliente non selezionato)"}, righe:t.lines};
+  const f = {numero:draft.numero||"?", anno:+String(draft.data).slice(0,4), data:draft.data, cliente:draft.cliente||{nome:"(cliente non selezionato)"}, righe:t.lines, pagamento:draft.pagamento};
   window.open(URL.createObjectURL(buildPDF(f).doc.output("blob")), "_blank");
 };
 
@@ -1381,7 +1395,7 @@ async function reprint(id){ const f = D.fatture.find(f=>f.id===id); const where 
 function editInvoice(id){
   const f = D.fatture.find(f=>f.id===id);
   if (!confirm(`Modificare la fattura ${f.numero}/${f.anno}?\nIl PDF verrà rigenerato e sostituito.`)) return;
-  draft = {id:f.id, numero:f.numero, data:f.data, clienteId:f.clienteId, cliente:structuredClone(f.cliente), righe:structuredClone(f.righe)};
+  draft = {id:f.id, numero:f.numero, data:f.data, clienteId:f.clienteId, cliente:structuredClone(f.cliente), righe:structuredClone(f.righe), pagamento:f.pagamento||"", opposizioneTS:!!f.opposizioneTS};
   showTab("fattura"); renderDraft();
 }
 function dupInvoice(id){
@@ -1544,6 +1558,7 @@ function renderImpostazioni(){
   const S = D.impostazioni;
   $("iStudio").innerHTML = SF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="is_${k}" value="${esc(S.studio[k])}"></div>`).join("");
   $("iCnp").value = S.cnpPerc; $("iSoglia").value = S.bolloSoglia; $("iBollo").value = S.bolloImporto;
+  $("iPag").innerHTML = pagOptions(S.pagamento, "— chiedi ogni volta —");
   $("iLogoPrev").innerHTML = S.logo ? `<img class="logoPrev" src="${S.logo}" alt="logo">` : "Nessun logo";
   $("iLogoDel").classList.toggle("hidden", !S.logo);
   $("iEmail").textContent = user ? user.email : "";
@@ -1553,14 +1568,16 @@ function readImpostazioni(){
   const S = D.impostazioni;
   SF.forEach(([k])=>{ const el = $("is_"+k); if (el) S.studio[k] = el.value.trim(); });
   S.cnpPerc = r2($("iCnp").value); S.bolloSoglia = r2($("iSoglia").value); S.bolloImporto = r2($("iBollo").value);
+  S.pagamento = $("iPag").value;
 }
 function saveImpostazioni(){
   const before = JSON.stringify(D.impostazioni);
   readImpostazioni();
   if (JSON.stringify(D.impostazioni) === before) return;
+  if (draft && !draft.id && !draft.pagamento){ draft.pagamento = D.impostazioni.pagamento; $("fPag").innerHTML = pagOptions(draft.pagamento, "— scegli —"); }
   save(); renderTotals(); renderBanner(); toast("Impostazioni salvate");
 }
-["iStudio","iCnp","iSoglia","iBollo"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
+["iStudio","iCnp","iSoglia","iBollo","iPag"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
 $("iLogo").onclick = ()=> $("iLogoFile").click();
 $("iLogoFile").onchange = async e=>{
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1587,17 +1604,36 @@ $("iLogoFile").onchange = async e=>{
   } catch(err){ alert("Immagine non valida: usa un file PNG o JPG."); }
 };
 $("iLogoDel").onclick = ()=>{ if (!confirm("Rimuovere il logo dalle fatture?")) return; readImpostazioni(); D.impostazioni.logo = ""; save(); renderImpostazioni(); };
-$("iExport").onclick = async ()=>{
+$("iExport").onclick = ()=> backupNow(false);
+const BACKUP_KEEP = 8, BACKUP_DAYS = 7;
+let backupDue = false;
+const lastBackupKey = ()=> "lastbackup:" + (user ? user.id : "");
+// salva il backup nella cartella scelta (accanto a PDF) o, se non possibile, nei Download; auto=true: solo se la cartella è già autorizzata
+async function backupNow(auto){
   const name = `backup_dati_${todayISO()}.json`;
-  if (pdfDir && await pdfDirPerm(true)){
+  let done = false;
+  if (pdfDir && await pdfDirPerm(!auto)){
     try {
       const fh = await pdfDir.getFileHandle(name, {create:true});
       const w = await fh.createWritable(); await w.write(new Blob([JSON.stringify(D,null,1)], {type:"application/json"})); await w.close();
-      toast("Backup salvato in " + pdfDir.name + "\\" + name, 5000); return;
-    } catch(e){ alert("Non sono riuscito a salvare il backup nella cartella «" + pdfDir.name + "»: " + e.message + "\nLo scarico nella cartella Download."); }
+      const old = [];
+      for await (const [n, h] of pdfDir.entries()) if (h.kind === "file" && /^backup_dati_\d{4}-\d{2}-\d{2}\.json$/.test(n)) old.push(n);
+      for (const n of old.sort().reverse().slice(BACKUP_KEEP)) await pdfDir.removeEntry(n).catch(()=>{});
+      toast(`${auto ? "Backup automatico" : "Backup"} salvato in ${pdfDir.name}\\${name}`, 5000); done = true;
+    } catch(e){ if (!auto) alert("Non sono riuscito a salvare il backup nella cartella «" + pdfDir.name + "»: " + e.message + "\nLo scarico nella cartella Download."); }
   }
-  downloadJSON(D, name); toast("Backup scaricato nella cartella Download", 5000);
-};
+  if (!done && auto) return false;
+  if (!done){ downloadJSON(D, name); toast("Backup scaricato nella cartella Download", 5000); }
+  await idbSet(lastBackupKey(), Date.now()); backupDue = false; renderBanner();
+  return true;
+}
+async function checkAutoBackup(){
+  backupDue = false;
+  if (!user || !D || (!D.clienti.length && !D.fatture.length)) return;
+  const last = await idbGet(lastBackupKey()).catch(()=>null);
+  if (last && Date.now() - last < BACKUP_DAYS * 864e5) return;
+  if (!(await backupNow(true))) { backupDue = true; renderBanner(); }
+}
 $("iImport").onclick = ()=> $("iImportFile").click();
 $("iImportFile").onchange = async e=>{
   const f = e.target.files[0]; if (!f) return;
@@ -1632,7 +1668,8 @@ function renderBanner(){
   if (!S.studio.nome && !D.clienti.length && !D.fatture.length){
     b.innerHTML = `<div class="banner warn">👋 Benvenuto! Prima di emettere fatture inserisci i dati del tuo studio (e, se vuoi, il logo) in Impostazioni. Se hai già un file di dati (.json) puoi importarlo da lì.
       <button class="btn pri" onclick="showTab('impostazioni')">Vai alle impostazioni</button></div>`;
-  } else b.innerHTML = "";
+  } else b.innerHTML = backupDue ? `<div class="banner warn">💾 È passata più di una settimana dall'ultimo backup dei dati su questo PC.
+      <button class="btn pri" onclick="backupNow(false)">Salva backup ora</button></div>` : "";
 }
 function renderAll(){ if (!draft || !draft.id) newDraft(); renderBanner(); renderDraft(); renderStorico(); renderClienti(); renderTariffario(); renderImpostazioni(); }
 function showTab(t){
@@ -1641,7 +1678,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.3.0";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0 — 24/12/2026
+
+- Modalità di pagamento (Contanti, POS / carta, Bonifico, Assegno) obbligatoria in fattura e stampata nel PDF; valore predefinito in Impostazioni.
+- Casella «Il cliente si oppone all'invio al Sistema TS» in fattura.
+- Backup automatico settimanale nella cartella scelta (tiene gli ultimi 8); promemoria se non è possibile farlo da solo.
+- Automazione GitHub `keepalive` ogni 3 giorni: il database Supabase gratuito non va più in pausa per inattività.
+- Stampa: logo con le stesse dimensioni del PDF.
+
 ## 2.2.0 — 24/12/2026
 
 - Invio della fattura al cliente via email (pulsante ✉ Invia dopo il salvataggio e nello storico), con PDF allegato, oggetto e messaggio modificabili; le risposte arrivano all'email dello studio.

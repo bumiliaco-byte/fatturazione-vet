@@ -93,3 +93,13 @@ end $$;
 
 revoke execute on function public.registra_invio_email(text) from public, anon;
 grant execute on function public.registra_invio_email(text) to authenticated;
+
+-- Usata dall'automazione GitHub "keepalive" per evitare la pausa del progetto gratuito dopo 7 giorni di inattività.
+create or replace function public.ping()
+returns timestamptz
+language sql
+stable
+set search_path = ''
+as $$ select now() $$;
+revoke execute on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;

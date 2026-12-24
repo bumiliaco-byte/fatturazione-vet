@@ -27,6 +27,12 @@ Segreti della funzione (Supabase → Edge Functions → Secrets): `BREVO_API_KEY
 "Verify JWT with legacy secret" è disattivato: la verifica dell'utente è nel codice della funzione.
 Per aggiornarla: incollare il file nell'editor della funzione su Supabase e ripubblicare (o `supabase functions deploy invia-fattura`).
 
+### Database sempre attivo
+
+Il piano gratuito di Supabase mette in pausa il progetto dopo 7 giorni senza utilizzo. L'automazione
+`.github/workflows/keepalive.yml` chiama ogni 3 giorni la funzione `public.ping()` e si riattiva da sola
+(GitHub disattiva i workflow pianificati dopo 60 giorni senza modifiche al repository).
+
 ## Requisiti
 
 Un browser moderno. Dal menu del browser si può installare come app (*Installa Fatturazione*).

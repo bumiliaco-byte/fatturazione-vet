@@ -1,0 +1,26 @@
+# Tiene attivo il database Supabase (il piano gratuito va in pausa dopo 7 giorni senza utilizzo)
+# e riattiva questo stesso workflow, che GitHub disattiverebbe dopo 60 giorni senza modifiche al repository.
+name: keepalive
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping database Supabase
+        run: |
+          curl -sS --fail --retry 3 --retry-delay 20 -X POST \
+            "https://xxtftwydmzxsaagsaqpj.supabase.co/rest/v1/rpc/ping" \
+            -H "apikey: sb_publishable_PPay-D-2iGu6lrJ9OKOu6A_1B7sU2Sy" \
+            -H "Content-Type: application/json" -d '{}'
+      - name: Mantieni attivo il workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable"
