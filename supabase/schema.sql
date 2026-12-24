@@ -62,3 +62,34 @@ end $$;
 
 revoke execute on function public.elimina_account() from public, anon;
 grant execute on function public.elimina_account() to authenticated;
+
+-- Registro degli invii email delle fatture (usato dalla funzione "invia-fattura" per limitare gli abusi).
+create table if not exists public.invii_email (
+  id           bigint generated always as identity primary key,
+  user_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  destinatario text not null,
+  creato       timestamptz not null default now()
+);
+create index if not exists invii_email_user_creato on public.invii_email (user_id, creato);
+alter table public.invii_email enable row level security;
+revoke all on public.invii_email from anon, authenticated;
+
+-- Registra un invio; fallisce con LIMITE se l'utente ha già inviato 50 email nelle ultime 24 ore.
+create or replace function public.registra_invio_email(p_dest text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'non autenticato';
+  end if;
+  if (select count(*) from public.invii_email where user_id = auth.uid() and creato > now() - interval '24 hours') >= 50 then
+    raise exception 'LIMITE';
+  end if;
+  insert into public.invii_email (user_id, destinatario) values (auth.uid(), p_dest);
+end $$;
+
+revoke execute on function public.registra_invio_email(text) from public, anon;
+grant execute on function public.registra_invio_email(text) to authenticated;

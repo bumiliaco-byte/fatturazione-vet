@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 — 24/12/2026
+
+- Invio della fattura al cliente via email (pulsante ✉ Invia dopo il salvataggio e nello storico), con PDF allegato, oggetto e messaggio modificabili; le risposte arrivano all'email dello studio.
+- L'email del cliente può essere salvata in anagrafica; nello storico compare «✉ inviata» con data e destinatario.
+- Limite di sicurezza: 50 email in 24 ore per account.
+
 ## 2.1.1 — 24/12/2026
 
 - Il backup dei dati viene salvato nella cartella scelta su questo PC (accanto a `PDF`) come `backup_dati_AAAA-MM-GG.json`; senza cartella va in Download.

@@ -19,6 +19,14 @@ Questo repository contiene **solo il programma**: file di dati, PDF e backup son
 
 La chiave in `index.html` è la chiave *publishable* (pubblica per definizione); la sicurezza è data dalle regole RLS.
 
+### Invio fatture via email
+
+Il pulsante *✉ Invia* chiama la Edge Function `invia-fattura` (`supabase/functions/invia-fattura/index.ts`), che verifica
+l'utente, registra l'invio (max 50 email in 24 ore per account, tabella `invii_email`) e spedisce il PDF tramite l'API di Brevo.
+Segreti della funzione (Supabase → Edge Functions → Secrets): `BREVO_API_KEY`, `MITTENTE_EMAIL` (mittente verificato in Brevo).
+"Verify JWT with legacy secret" è disattivato: la verifica dell'utente è nel codice della funzione.
+Per aggiornarla: incollare il file nell'editor della funzione su Supabase e ripubblicare (o `supabase functions deploy invia-fattura`).
+
 ## Requisiti
 
 Un browser moderno. Dal menu del browser si può installare come app (*Installa Fatturazione*).
