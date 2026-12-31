@@ -79,6 +79,9 @@ tbody tr:hover{background:#f7faf9}
 .msg.err{background:#fdecea;color:#8e2b20}
 .msg.ok{background:#e8f5f1;color:#1d5a4c}
 .logoPrev{max-width:120px;max-height:120px;border:1px solid var(--bor);border-radius:6px;padding:4px;background:#fff}
+.cfbad{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#d93025;color:#fff;font-weight:700;font-size:12px;cursor:help;vertical-align:middle;margin-left:4px}
+.cfmsg{font-size:12px;margin-top:3px;min-height:15px}
+.cfmsg.err{color:#c5221f} .cfmsg.ok{color:#1e8e3e}
 </style>
 </head>
 <body>
@@ -1180,7 +1183,7 @@ function renderClienteBox(){
   $("fSave").disabled = !ok; $("fSave").title = ok ? "" : "Seleziona prima un cliente";
   const c = draft.cliente;
   const ex = c && draft.clienteId && D.clienti.find(x=>x.id===draft.clienteId);
-  $("fClienteBox").innerHTML = c ? `<div class="clientbox"><b>${esc(c.nome)}</b><br>${clienteLines(c).map(esc).join("<br>") || '<span class="muted">Indirizzo e codice fiscale mancanti</span>'}
+  $("fClienteBox").innerHTML = c ? `<div class="clientbox"><b>${esc(c.nome)}</b><br>${clienteLines(c).map(esc).join("<br>") || '<span class="muted">Indirizzo e codice fiscale mancanti</span>'}${cfIssue(c.cf) ? `${cfBadge(c.cf)} <span style="color:#c5221f;font-size:13px">codice fiscale da controllare</span>` : ""}
      ${ex ? `&nbsp; <button class="btn sm" id="fEditCliente">Modifica dati cliente</button>` : ""}</div>` : "";
   if (ex) $("fEditCliente").onclick = ()=> editCliente(ex.id, true);
 }
@@ -1422,14 +1425,17 @@ $("sCsv").onclick = ()=>{
 function renderClienti(){
   const q = norm($("cCerca").value).split(" ").filter(Boolean);
   const list = D.clienti.filter(c=>{ const h = norm(Object.values(c).join(" ")); return q.every(w=>h.includes(w)); }).sort((a,b)=>a.nome.localeCompare(b.nome));
-  $("cCount").textContent = `${list.length} clienti${q.length ? " trovati" : " in anagrafica"}`;
-  $("cBody").innerHTML = list.slice(0,800).map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc([c.via,c.civico].filter(Boolean).join(", "))}</td>
-    <td>${esc([c.cap,c.citta,c.prov&&"("+c.prov+")"].filter(Boolean).join(" "))}</td><td>${esc(c.cf)}</td><td>${esc(c.tel)}</td>
+  const nBad = D.clienti.filter(c=>cfIssue(c.cf)).length;
+  $("cCount").innerHTML = `${list.length} clienti${q.length ? " trovati" : " in anagrafica"}` + (nBad ? ` &nbsp;·&nbsp; <span class="cfbad">!</span> <a href="#" onclick="$('cCerca').value='';cliSoloErrati=!cliSoloErrati;renderClienti();return false">${cliSoloErrati ? "mostra tutti" : `${nBad} con codice fiscale da controllare`}</a>` : "");
+  const shown = cliSoloErrati && nBad ? list.filter(c=>cfIssue(c.cf)) : list;
+  $("cBody").innerHTML = shown.slice(0,800).map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc([c.via,c.civico].filter(Boolean).join(", "))}</td>
+    <td>${esc([c.cap,c.citta,c.prov&&"("+c.prov+")"].filter(Boolean).join(" "))}</td><td style="white-space:nowrap">${esc(c.cf)}${cfBadge(c.cf)}</td><td>${esc(c.tel)}</td>
     <td style="text-align:right"><button class="btn sm" onclick="fatturaA('${c.id}')">Fattura</button>
     <button class="btn sm" onclick="storicoDi('${c.id}')">Storico</button>
     <button class="btn sm" onclick="editCliente('${c.id}')">Modifica</button></td></tr>`).join("");
 }
 $("cCerca").oninput = renderClienti;
+let cliSoloErrati = false;
 $("cNuovo").onclick = ()=>editCliente(null);
 function fatturaA(id){ if (!draft.id && !draft.cliente) {} showTab("fattura"); pickCliente(id); }
 function storicoDi(id){ const c = D.clienti.find(c=>c.id===id); $("sAnno").value="tutti"; $("sCerca").value = c.nome; storicoFromClienti = true; showTab("storico"); }
@@ -1445,15 +1451,18 @@ function editCliente(id, forInvoice, presetName, presetObj){
   const c = (id && D.clienti.find(c=>c.id===id)) || (presetObj ? {...presetObj} : {nome: presetName ? proper(presetName) : ""});
   if (id && !D.clienti.some(c=>c.id===id)) id = null;
   $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal"><h2>${id?"Modifica cliente":"Nuovo cliente"}</h2>
-    <div class="grid2">${CF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="cf_${k}" value="${esc(c[k]||"")}"></div>`).join("")}</div>
+    <div class="grid2">${CF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="cf_${k}" value="${esc(c[k]||"")}">${k==="cf" ? `<div class="cfmsg" id="cfMsg"></div>` : ""}</div>`).join("")}</div>
     <div class="row" style="margin-top:16px">${id ? `<button class="btn danger" onclick="delCliente('${id}')">🗑 Elimina cliente</button>` : ""}<span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="cfSave">Salva</button></div></div></div>`;
   $("cf_nome").focus();
+  const cfLive = ()=>{ const v = $("cf_cf").value.toUpperCase().replace(/\s/g,""), m = cfIssue(v), el = $("cfMsg");
+    el.className = "cfmsg " + (v ? (m ? "err" : "ok") : ""); el.innerHTML = !v ? "" : m ? `<span class="cfbad" style="margin:0 4px 0 0">!</span>${esc(m)}` : "✓ Codice corretto"; };
+  $("cf_cf").oninput = cfLive; cfLive();
   $("cfSave").onclick = ()=>{
     const v = Object.fromEntries(CF.map(([k])=>[k, $("cf_"+k).value.replace(/\s+/g," ").trim()]));
     if (!v.nome){ alert("Il nome è obbligatorio."); return; }
     v.nome = proper(v.nome); v.via = proper(v.via); v.citta = proper(v.citta); v.prov = v.prov.toUpperCase(); v.cf = v.cf.toUpperCase().replace(/\s/g,"");
-    if (v.cf && !/^([A-Z0-9]{16}|\d{11})$/.test(v.cf) && !confirm("Il codice fiscale non sembra valido (16 caratteri o P.IVA di 11 cifre). Salvare comunque?")) return;
-    if (/^[A-Z0-9]{16}$/.test(v.cf) && cfCheck(v.cf.slice(0,15).replace(/[^A-Z0-9]/g,"")) !== v.cf[15] && !confirm("Il codice fiscale contiene un errore (l'ultima lettera di controllo non corrisponde): probabilmente c'è un carattere sbagliato.\n\nSalvare comunque?")) return;
+    const cfErr = cfIssue(v.cf);
+    if (cfErr && !confirm(`Attenzione, il codice fiscale / P.IVA sembra errato:\n${cfErr}\n\nSalvare comunque il cliente? (verrà segnalato con un punto esclamativo rosso)`)) return;
     let rec;
     if (id){ rec = Object.assign(D.clienti.find(c=>c.id===id), v); }
     else {
@@ -1500,6 +1509,23 @@ function cfPart(s, isName){
   return (cons + voc + "XXX").slice(0,3);
 }
 function cfCheck(c15){ let s = 0; for (let i=0;i<15;i++){ const ch = c15[i]; s += i%2===0 ? CF_ODD[ch] : (/\d/.test(ch) ? +ch : ch.charCodeAt(0)-65); } return String.fromCharCode(65 + s%26); }
+// Controlla codice fiscale (16 caratteri, anche omocodico) o partita IVA (11 cifre). Restituisce "" se corretto o vuoto.
+function cfIssue(v){
+  v = String(v||"").toUpperCase().replace(/\s/g,"");
+  if (!v) return "";
+  if (/^\d{11}$/.test(v)){
+    let s = 0; for (let i=0;i<10;i++){ let n = +v[i]; if (i%2){ n *= 2; if (n > 9) n -= 9; } s += n; }
+    return (10 - s%10)%10 === +v[10] ? "" : "Partita IVA non valida: l'ultima cifra di controllo non corrisponde.";
+  }
+  if (v.length !== 16) return `Lunghezza errata (${v.length} caratteri): il codice fiscale ne ha 16, la partita IVA 11 cifre.`;
+  if (!/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[ABCDEHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(v)) return "Formato non valido: controlla lettere e numeri nelle varie posizioni.";
+  const om = c => "LMNPQRSTUV".indexOf(c) >= 0 ? String("LMNPQRSTUV".indexOf(c)) : c;
+  const day = +(om(v[9]) + om(v[10]));
+  if (!((day >= 1 && day <= 31) || (day >= 41 && day <= 71))) return "Giorno di nascita non valido.";
+  if (cfCheck(v.slice(0,15)) !== v[15]) return "Carattere di controllo errato: probabilmente c'è una lettera o un numero sbagliato.";
+  return "";
+}
+const cfBadge = cf => { const m = cfIssue(cf); return m ? ` <span class="cfbad" title="${esc(m)}">!</span>` : ""; };
 function calcCF(cognome, nome, sesso, dataISO, codice){
   const [y,m,d] = dataISO.split("-");
   const c15 = cfPart(cognome) + cfPart(nome,true) + y.slice(2) + "ABCDEHLMPRST"[+m-1] + String(+d + (sesso==="F"?40:0)).padStart(2,"0") + codice;
@@ -1678,7 +1704,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.3.1";
+const APP_VERSION = "2.4.0";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));

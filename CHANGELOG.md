@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 — 31/12/2026
+
+- Controllo completo di codice fiscale (anche omocodico) e partita IVA: formato, giorno di nascita e carattere di controllo.
+- Scheda cliente: avviso in tempo reale sotto il campo; il salvataggio resta possibile dopo conferma.
+- Elenco clienti: punto esclamativo rosso accanto ai codici errati (con spiegazione al passaggio del mouse) e filtro «da controllare».
+- Nuova fattura: avviso se il cliente scelto ha il codice fiscale errato.
+
 ## 2.3.1 — 24/12/2026
 
 - Storico: i pulsanti di azione restano su una sola riga.
