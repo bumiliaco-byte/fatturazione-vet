@@ -1904,7 +1904,7 @@ function pmAvvisa(id){
   const salvaRecapiti = ()=>{ if (ex && $("avSalva")?.checked){ const t = $("avTel").value.trim(), m = $("avMail").value.trim(); if (t) ex.tel = t; if (m && EMAIL_OK.test(m)) ex.email = m; } };
   $("avWa").onclick = ()=>{
     const n = pmTelefono($("avTel").value); if (!n){ alert("Inserisci un numero di cellulare valido."); $("avTel").focus(); return; }
-    salvaRecapiti(); closeModal(); pmInviaWa(p, $("avTel").value, $("avTesto").value);
+    const tel = $("avTel").value, testo = $("avTesto").value; salvaRecapiti(); closeModal(); pmInviaWa(p, tel, testo);
   };
   $("avEmail").onclick = async ()=>{
     const to = $("avMail").value.trim(); if (!EMAIL_OK.test(to)){ alert("Inserisci un indirizzo email valido."); $("avMail").focus(); return; }
