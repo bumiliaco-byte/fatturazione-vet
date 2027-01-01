@@ -1704,7 +1704,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.4.0";
+const APP_VERSION = "2.5.1";
 $("appVersion").textContent = "v" + APP_VERSION;
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));

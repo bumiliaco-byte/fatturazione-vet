@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.1 — 01/01/2027
+
+- Rimossa la sezione «Registro farmaci» introdotta nella 2.5.0: l'app torna come nella 2.4.0.
+
 ## 2.4.0 — 31/12/2026
 
 - Controllo completo di codice fiscale (anche omocodico) e partita IVA: formato, giorno di nascita e carattere di controllo.
