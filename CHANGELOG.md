@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.0 — 01/01/2027
+
+- Nuova sezione **Promemoria**: prossimi appuntamenti / vaccini con data scelta a mano o rapida (1-2 settimane, 28 giorni, 1-3-6-12 mesi), tipo (con «Altro» specificabile), animale e nota.
+- Avviso al cliente via **WhatsApp** (messaggio già pronto) o **email** (Edge Function `invia-promemoria`), anche direttamente con «Salva e WhatsApp» / «Salva e email»; gli avvisi vengono registrati.
+- Dopo il salvataggio di una fattura: pulsante «📅 Prossimo appuntamento»; pulsante 📅 nell'elenco clienti; avviso in alto per i clienti da avvisare.
+- Anagrafica clienti: **animali** (nome, Cane/Gatto/Altro, sesso) e colonna **Email** nell'elenco.
+- Impostazioni → Promemoria: testo del messaggio, tipi, giorni di preavviso e numero da chiamare per prenotare.
+- Cartella `prova/`: versione di prova con barra gialla, per testare le novità prima di pubblicarle.
+
 ## 2.5.1 — 01/01/2027
 
 - Rimossa la sezione «Registro farmaci» introdotta nella 2.5.0: l'app torna come nella 2.4.0.

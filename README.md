@@ -27,6 +27,10 @@ Segreti della funzione (Supabase → Edge Functions → Secrets): `BREVO_API_KEY
 "Verify JWT with legacy secret" è disattivato: la verifica dell'utente è nel codice della funzione.
 Per aggiornarla: incollare il file nell'editor della funzione su Supabase e ripubblicare (o `supabase functions deploy invia-fattura`).
 
+### Promemoria ai clienti
+
+La sezione *Promemoria* invia al cliente un avviso per il prossimo appuntamento via WhatsApp (link `wa.me` con testo precompilato, l'invio lo conferma l'utente) o via email con la Edge Function `invia-promemoria` (`supabase/functions/invia-promemoria/index.ts`), che usa gli stessi segreti e lo stesso limite di 50 email/24 ore di `invia-fattura` (anche qui "Verify JWT with legacy secret" è disattivato).
+
 ### Database sempre attivo
 
 Il piano gratuito di Supabase mette in pausa il progetto dopo 7 giorni senza utilizzo. L'automazione
@@ -46,6 +50,7 @@ Un browser moderno. Dal menu del browser si può installare come app (*Installa 
 | `supabase/schema.sql` | Tabella, regole RLS e funzioni del database |
 | `sw.js` | Permette di aprire l'app anche senza internet |
 | `manifest.webmanifest`, `icon-*.png` | Installazione come app |
+| `prova/` | Versione di prova (barra gialla) per testare le novità prima di copiarle in `index.html` |
 | `CHANGELOG.md` | Storico delle versioni |
 
 ## Pubblicare una nuova versione

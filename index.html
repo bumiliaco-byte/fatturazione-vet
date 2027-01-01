@@ -82,6 +82,10 @@ tbody tr:hover{background:#f7faf9}
 .cfbad{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#d93025;color:#fff;font-weight:700;font-size:12px;cursor:help;vertical-align:middle;margin-left:4px}
 .cfmsg{font-size:12px;margin-top:3px;min-height:15px}
 .cfmsg.err{color:#c5221f} .cfmsg.ok{color:#1e8e3e}
+.navbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#d93025;color:#fff;font-size:11px;font-weight:700;line-height:18px;margin-left:4px}
+.pm-scad td:first-child{color:#c5221f;font-weight:700} .pm-presto td:first-child{color:#b06000;font-weight:700} .pm-fatto td{opacity:.55}
+.btn.wa{background:#e7f8ee;border-color:#9bd8b2;color:#137a3d}
+.anichip{display:inline-block;background:#eef4f2;border:1px solid #d3e3de;border-radius:10px;padding:0 7px;font-size:12px;font-weight:400;margin:1px 2px 1px 0;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -106,6 +110,7 @@ tbody tr:hover{background:#f7faf9}
     <button data-tab="fattura" class="active">Nuova fattura</button>
     <button data-tab="storico">Storico fatture</button>
     <button data-tab="clienti">Clienti</button>
+    <button data-tab="promemoria">Promemoria <span id="navPromBadge" class="navbadge hidden"></span></button>
     <button data-tab="tariffario">Tariffario</button>
     <button data-tab="cf">Codice fiscale</button>
     <button data-tab="impostazioni">Impostazioni</button>
@@ -185,8 +190,26 @@ tbody tr:hover{background:#f7faf9}
       <div class="muted" id="cCount" style="margin-top:8px"></div>
     </div>
     <div class="scroll"><table>
-      <thead><tr><th>Cognome Nome</th><th>Indirizzo</th><th>Città</th><th>Codice fiscale</th><th>Telefono</th><th style="width:220px"></th></tr></thead>
+      <thead><tr><th>Cognome Nome</th><th>Indirizzo</th><th>Città</th><th>Codice fiscale</th><th>Telefono</th><th>Email</th><th style="width:270px"></th></tr></thead>
       <tbody id="cBody"></tbody>
+    </table></div>
+  </section>
+
+  <!-- PROMEMORIA -->
+  <section id="tab-promemoria" class="hidden">
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <div class="field" style="width:190px"><label>Mostra</label><select id="pmStato">
+          <option value="dafare">Da fare</option><option value="scaduti">Solo scaduti</option><option value="fatti">Fatti / annullati</option><option value="tutti">Tutti</option></select></div>
+        <div class="field" style="width:200px"><label>Tipo</label><select id="pmTipo"></select></div>
+        <div class="field" style="flex:1"><label>Cerca</label><input id="pmCerca" placeholder="Cliente, animale, nota…"></div>
+        <button class="btn pri" id="pmNuovo">+ Nuovo promemoria</button>
+      </div>
+      <div class="muted" id="pmInfo" style="margin-top:8px"></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th style="width:110px">Data</th><th>Cliente</th><th>Recapiti</th><th>Animale</th><th>Tipo</th><th>Nota</th><th>Avvisato</th><th style="width:330px"></th></tr></thead>
+      <tbody id="pmBody"></tbody>
     </table></div>
   </section>
 
@@ -250,6 +273,16 @@ tbody tr:hover{background:#f7faf9}
         <div id="iPdfDirInfo" class="muted" style="flex:1"></div>
         <button class="btn pri" id="iPdfDir">📁 Scegli cartella</button>
         <button class="btn danger" id="iPdfDirDel">Scollega</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Promemoria ai clienti</h2>
+      <p class="muted">Testo usato per WhatsApp ed email. Puoi usare: <b>{cliente}</b> <b>{animale}</b> <b>{tipo}</b> <b>{data}</b> <b>{studio}</b> <b>{telefono}</b> <b>{nota}</b>.</p>
+      <div class="grid2">
+        <div class="field full"><label>Messaggio</label><textarea id="iPmTesto" rows="5" style="width:100%;font:inherit"></textarea></div>
+        <div class="field"><label>Tipi di promemoria (separati da virgola)</label><input id="iPmTipi"></div>
+        <div class="field"><label>Evidenzia i promemoria entro giorni</label><input id="iPmGiorni" type="number" min="0" max="90"></div>
+        <div class="field"><label>Numero da chiamare per prenotare ({telefono})</label><input id="iPmTel" placeholder="+39 347 3077162"></div>
       </div>
     </div>
     <div class="card">
@@ -680,9 +713,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 //# sourceMappingURL=jspdf.umd.min.js.map
 </script>
 <script>
-const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:"",pagamento:""},clienti:[],prestazioni:[],fatture:[]};
+const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:"",pagamento:"",
+  pmTesto:"Gentile {cliente},\nle ricordiamo di prendere il prossimo appuntamento ({tipo}) per {animale} entro {data}.\n{nota}\nPer prenotare può chiamare il {telefono}.\nCordiali saluti\n{studio}",
+  pmTipi:"Vaccino, Richiamo vaccino, Visita di controllo, Rimozione punti, Esami, Altro", pmGiorni:7, pmTel:"+39 347 3077162"},clienti:[],prestazioni:[],fatture:[],promemoria:[]};
 // modalità di pagamento (tutte tracciabili tranne i contanti: serve per la detrazione e per il Sistema TS)
 const PAGAMENTI = ["Contanti", "POS / carta", "Bonifico", "Assegno"];
+// animali dei clienti
+const SPECIE = ["Cane", "Gatto"];
+const ANI_ICON = {cane:"\u{1F415}", gatto:"\u{1F408}"};
+const aniSesso = a => a.sesso==="M" ? "maschio" : a.sesso==="F" ? "femmina" : "";
+const aniLabel = a => a.nome + ((a.specie || a.sesso) ? ` (${[(a.specie||"").toLowerCase(), aniSesso(a)].filter(Boolean).join(", ")})` : "");
+const aniChips = c => (c.animali||[]).map(a=>`<span class="anichip" title="${esc([a.specie, aniSesso(a)].filter(Boolean).join(" \u00b7 "))}">${ANI_ICON[(a.specie||"").toLowerCase()]||"\u{1F43E}"} ${esc(a.nome||a.specie)}${a.sesso?` <small>${a.sesso==="M"?"\u2642":"\u2640"}</small>`:""}</span>`).join(" ");
 const pagOptions = (sel, empty) => `<option value="">${empty}</option>` + PAGAMENTI.map(p=>`<option ${p===sel?"selected":""}>${p}</option>`).join("");
 
 let D = null;          // dati
@@ -779,7 +820,7 @@ window.addEventListener("beforeunload", e=>{ if (dirty){ e.preventDefault(); e.r
 function migrate(d){
   d.impostazioni = Object.assign(structuredClone(DEFAULT_DATA.impostazioni), d.impostazioni||{});
   d.impostazioni.studio = Object.assign(structuredClone(DEFAULT_DATA.impostazioni.studio), d.impostazioni.studio||{});
-  d.clienti ||= []; d.prestazioni ||= []; d.fatture ||= [];
+  d.clienti ||= []; d.prestazioni ||= []; d.fatture ||= []; d.promemoria ||= [];
   return d;
 }
 
@@ -1114,10 +1155,13 @@ function showSavedDialog(f, where){
       <button class="btn pri" id="dlgPrint" style="font-size:17px;padding:10px 22px">🖨 Stampa</button>
       <button class="btn" id="dlgOpen">Apri PDF</button>
       <button class="btn" id="dlgSend">✉ Invia al cliente</button>
+      <button class="btn" id="dlgPm">📅 Prossimo appuntamento</button>
       <button class="btn" onclick="closeModal()">Chiudi</button></div></div></div>`;
   $("dlgPrint").onclick = ()=> printInvoice(f);
   $("dlgOpen").onclick = ()=> openPDF(f);
   $("dlgSend").onclick = ()=> sendInvoiceDialog(f.id);
+  $("dlgPm").onclick = ()=> pmEdit(null, {clienteId:f.clienteId, fatturaId:f.id});
+  if (!f.clienteId || !D.clienti.some(c=>c.id===f.clienteId)) $("dlgPm").classList.add("hidden");
   $("dlgPrint").focus();
 }
 
@@ -1183,7 +1227,7 @@ function renderClienteBox(){
   $("fSave").disabled = !ok; $("fSave").title = ok ? "" : "Seleziona prima un cliente";
   const c = draft.cliente;
   const ex = c && draft.clienteId && D.clienti.find(x=>x.id===draft.clienteId);
-  $("fClienteBox").innerHTML = c ? `<div class="clientbox"><b>${esc(c.nome)}</b><br>${clienteLines(c).map(esc).join("<br>") || '<span class="muted">Indirizzo e codice fiscale mancanti</span>'}${cfIssue(c.cf) ? `${cfBadge(c.cf)} <span style="color:#c5221f;font-size:13px">codice fiscale da controllare</span>` : ""}
+  $("fClienteBox").innerHTML = c ? `<div class="clientbox"><b>${esc(c.nome)}</b>${(ex?.animali||[]).length ? ` &nbsp;${aniChips(ex)}` : ""}<br>${clienteLines(c).map(esc).join("<br>") || '<span class="muted">Indirizzo e codice fiscale mancanti</span>'}${cfIssue(c.cf) ? `${cfBadge(c.cf)} <span style="color:#c5221f;font-size:13px">codice fiscale da controllare</span>` : ""}
      ${ex ? `&nbsp; <button class="btn sm" id="fEditCliente">Modifica dati cliente</button>` : ""}</div>` : "";
   if (ex) $("fEditCliente").onclick = ()=> editCliente(ex.id, true);
 }
@@ -1424,15 +1468,16 @@ $("sCsv").onclick = ()=>{
 /* ---------- CLIENTI ---------- */
 function renderClienti(){
   const q = norm($("cCerca").value).split(" ").filter(Boolean);
-  const list = D.clienti.filter(c=>{ const h = norm(Object.values(c).join(" ")); return q.every(w=>h.includes(w)); }).sort((a,b)=>a.nome.localeCompare(b.nome));
+  const list = D.clienti.filter(c=>{ const h = norm(Object.values(c).filter(v=>typeof v!=="object").join(" ") + " " + (c.animali||[]).map(a=>[a.nome,a.specie,a.razza].join(" ")).join(" ")); return q.every(w=>h.includes(w)); }).sort((a,b)=>a.nome.localeCompare(b.nome));
   const nBad = D.clienti.filter(c=>cfIssue(c.cf)).length;
   $("cCount").innerHTML = `${list.length} clienti${q.length ? " trovati" : " in anagrafica"}` + (nBad ? ` &nbsp;·&nbsp; <span class="cfbad">!</span> <a href="#" onclick="$('cCerca').value='';cliSoloErrati=!cliSoloErrati;renderClienti();return false">${cliSoloErrati ? "mostra tutti" : `${nBad} con codice fiscale da controllare`}</a>` : "");
   const shown = cliSoloErrati && nBad ? list.filter(c=>cfIssue(c.cf)) : list;
-  $("cBody").innerHTML = shown.slice(0,800).map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc([c.via,c.civico].filter(Boolean).join(", "))}</td>
-    <td>${esc([c.cap,c.citta,c.prov&&"("+c.prov+")"].filter(Boolean).join(" "))}</td><td style="white-space:nowrap">${esc(c.cf)}${cfBadge(c.cf)}</td><td>${esc(c.tel)}</td>
-    <td style="text-align:right"><button class="btn sm" onclick="fatturaA('${c.id}')">Fattura</button>
+  $("cBody").innerHTML = shown.slice(0,800).map(c=>`<tr><td><b>${esc(c.nome)}</b>${(c.animali||[]).length ? `<div style="margin-top:3px">${aniChips(c)}</div>` : ""}</td><td>${esc([c.via,c.civico].filter(Boolean).join(", "))}</td>
+    <td>${esc([c.cap,c.citta,c.prov&&"("+c.prov+")"].filter(Boolean).join(" "))}</td><td style="white-space:nowrap">${esc(c.cf)}${cfBadge(c.cf)}</td>    <td>${esc(c.tel)}</td><td style="font-size:13px;word-break:break-all">${esc(c.email||"")}</td>
+    <td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="fatturaA('${c.id}')">Fattura</button>
     <button class="btn sm" onclick="storicoDi('${c.id}')">Storico</button>
-    <button class="btn sm" onclick="editCliente('${c.id}')">Modifica</button></td></tr>`).join("");
+    <button class="btn sm" onclick="editCliente('${c.id}')">Modifica</button>
+    <button class="btn sm" title="Nuovo promemoria / prossimo appuntamento" onclick="pmEdit(null,{clienteId:'${c.id}'})">📅</button></td></tr>`).join("");
 }
 $("cCerca").oninput = renderClienti;
 let cliSoloErrati = false;
@@ -1452,13 +1497,30 @@ function editCliente(id, forInvoice, presetName, presetObj){
   if (id && !D.clienti.some(c=>c.id===id)) id = null;
   $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal"><h2>${id?"Modifica cliente":"Nuovo cliente"}</h2>
     <div class="grid2">${CF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="cf_${k}" value="${esc(c[k]||"")}">${k==="cf" ? `<div class="cfmsg" id="cfMsg"></div>` : ""}</div>`).join("")}</div>
+    <h3 style="margin:18px 0 6px;font-size:15px">🐾 Animali</h3>
+    <div id="aniRows"></div>
+
+    <button class="btn sm" id="aniAdd" type="button">+ Aggiungi animale</button>
     <div class="row" style="margin-top:16px">${id ? `<button class="btn danger" onclick="delCliente('${id}')">🗑 Elimina cliente</button>` : ""}<span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="cfSave">Salva</button></div></div></div>`;
   $("cf_nome").focus();
   const cfLive = ()=>{ const v = $("cf_cf").value.toUpperCase().replace(/\s/g,""), m = cfIssue(v), el = $("cfMsg");
     el.className = "cfmsg " + (v ? (m ? "err" : "ok") : ""); el.innerHTML = !v ? "" : m ? `<span class="cfbad" style="margin:0 4px 0 0">!</span>${esc(m)}` : "✓ Codice corretto"; };
   $("cf_cf").oninput = cfLive; cfLive();
+  const aniRow = a => `<div class="row anirow" style="gap:6px;flex-wrap:nowrap;margin-bottom:6px;align-items:center">
+      <input class="aniNome" placeholder="Nome (es. Fido)" value="${esc(a.nome||"")}" style="flex:1;min-width:110px">
+      <select class="aniTipo" style="width:95px;flex:none">${["Cane","Gatto","Altro"].map(s=>`<option ${s===(SPECIE.includes(a.specie) ? a.specie : (a.specie ? "Altro" : "Cane"))?"selected":""}>${s}</option>`).join("")}</select>
+      <input class="aniSpecie ${SPECIE.includes(a.specie)||!a.specie ? "hidden" : ""}" placeholder="Quale? (es. Coniglio)" value="${esc(SPECIE.includes(a.specie) ? "" : (a.specie||""))}" style="width:125px;flex:none">
+      <select class="aniSesso" style="width:110px;flex:none"><option value="">Sesso</option><option value="M" ${a.sesso==="M"?"selected":""}>Maschio</option><option value="F" ${a.sesso==="F"?"selected":""}>Femmina</option></select>
+      <button class="btn sm danger" type="button" title="Rimuovi" onclick="this.parentElement.remove()">✕</button></div>`;
+  $("aniRows").innerHTML = (c.animali||[]).map(aniRow).join("");
+  $("aniRows").onchange = e=>{ if (e.target.classList.contains("aniTipo")){ const q = e.target.parentElement.querySelector(".aniSpecie"); q.classList.toggle("hidden", e.target.value!=="Altro"); if (e.target.value==="Altro") q.focus(); } };
+  $("aniAdd").onclick = ()=>{ $("aniRows").insertAdjacentHTML("beforeend", aniRow({})); $("aniRows").lastElementChild.querySelector(".aniNome").focus(); };
+  if (!(c.animali||[]).length) $("aniRows").innerHTML = aniRow({});
   $("cfSave").onclick = ()=>{
     const v = Object.fromEntries(CF.map(([k])=>[k, $("cf_"+k).value.replace(/\s+/g," ").trim()]));
+    v.animali = [...document.querySelectorAll("#aniRows .anirow")].map(r=>({nome:proper(r.querySelector(".aniNome").value.replace(/\s+/g," ").trim()),
+      specie: r.querySelector(".aniTipo").value==="Altro" ? proper(r.querySelector(".aniSpecie").value.trim()) : r.querySelector(".aniTipo").value,
+      sesso: r.querySelector(".aniSesso").value, razza:""})).filter(a=>a.nome);
     if (!v.nome){ alert("Il nome è obbligatorio."); return; }
     v.nome = proper(v.nome); v.via = proper(v.via); v.citta = proper(v.citta); v.prov = v.prov.toUpperCase(); v.cf = v.cf.toUpperCase().replace(/\s/g,"");
     const cfErr = cfIssue(v.cf);
@@ -1585,6 +1647,8 @@ function renderImpostazioni(){
   $("iStudio").innerHTML = SF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="is_${k}" value="${esc(S.studio[k])}"></div>`).join("");
   $("iCnp").value = S.cnpPerc; $("iSoglia").value = S.bolloSoglia; $("iBollo").value = S.bolloImporto;
   $("iPag").innerHTML = pagOptions(S.pagamento, "— chiedi ogni volta —");
+  if (S.pmTesto === PM_TESTO_V1) S.pmTesto = DEFAULT_DATA.impostazioni.pmTesto;
+  $("iPmTesto").value = S.pmTesto; $("iPmTipi").value = S.pmTipi; $("iPmGiorni").value = S.pmGiorni; $("iPmTel").value = S.pmTel || "";
   $("iLogoPrev").innerHTML = S.logo ? `<img class="logoPrev" src="${S.logo}" alt="logo">` : "Nessun logo";
   $("iLogoDel").classList.toggle("hidden", !S.logo);
   $("iEmail").textContent = user ? user.email : "";
@@ -1595,6 +1659,10 @@ function readImpostazioni(){
   SF.forEach(([k])=>{ const el = $("is_"+k); if (el) S.studio[k] = el.value.trim(); });
   S.cnpPerc = r2($("iCnp").value); S.bolloSoglia = r2($("iSoglia").value); S.bolloImporto = r2($("iBollo").value);
   S.pagamento = $("iPag").value;
+  S.pmTesto = $("iPmTesto").value.trim() || DEFAULT_DATA.impostazioni.pmTesto;
+  S.pmTipi = $("iPmTipi").value.split(",").map(s=>s.trim()).filter(Boolean).join(", ") || DEFAULT_DATA.impostazioni.pmTipi;
+  S.pmGiorni = Math.max(0, Math.min(90, parseInt($("iPmGiorni").value)||0));
+  S.pmTel = $("iPmTel").value.trim();
 }
 function saveImpostazioni(){
   const before = JSON.stringify(D.impostazioni);
@@ -1603,7 +1671,7 @@ function saveImpostazioni(){
   if (draft && !draft.id && !draft.pagamento){ draft.pagamento = D.impostazioni.pagamento; $("fPag").innerHTML = pagOptions(draft.pagamento, "— scegli —"); }
   save(); renderTotals(); renderBanner(); toast("Impostazioni salvate");
 }
-["iStudio","iCnp","iSoglia","iBollo","iPag"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
+["iStudio","iCnp","iSoglia","iBollo","iPag","iPmTesto","iPmTipi","iPmGiorni","iPmTel"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
 $("iLogo").onclick = ()=> $("iLogoFile").click();
 $("iLogoFile").onchange = async e=>{
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1688,6 +1756,169 @@ $("iDelAccount").onclick = async ()=>{
   showAuth("login", "Account e dati eliminati.", true);
 };
 
+/* ---------- PROMEMORIA (vaccini, controlli, appuntamenti) ---------- */
+const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0,10); };
+const addMonths = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0,10); };
+const pmTipi = () => String(D.impostazioni.pmTipi||"").split(",").map(s=>s.trim()).filter(Boolean);
+const pmCliente = p => D.clienti.find(c=>c.id===p.clienteId) || {nome:p.clienteNome||"(cliente eliminato)"};
+const pmStatoDi = p => { if (p.stato !== "attivo") return p.stato; const oggi = todayISO(); return p.data < oggi ? "scaduto" : p.data <= addDays(oggi, +D.impostazioni.pmGiorni||0) ? "presto" : "futuro"; };
+const pmDaAvvisare = () => D.promemoria.filter(p=>p.stato==="attivo" && ["scaduto","presto"].includes(pmStatoDi(p)) && !(p.avvisi||[]).length);
+const pmDataLunga = p => new Date(p.data + "T12:00:00").toLocaleDateString("it-IT",{weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const pmTipoLabel = p => p.tipo==="Altro" && p.tipoAltro ? p.tipoAltro : (p.tipo||"");
+function pmTelefono(t){
+  let n = String(t||"").replace(/[^\d+]/g,""); if (!n) return "";
+  if (n.startsWith("+")) n = n.slice(1); else if (n.startsWith("00")) n = n.slice(2); else if (/^3\d{8,9}$/.test(n) || /^0\d{5,10}$/.test(n)) n = "39" + n;
+  return n.length >= 8 ? n : "";
+}
+const PM_TESTO_V1 = "Gentile {cliente},\nle ricordiamo il prossimo appuntamento ({tipo}) per {animale}: {data}.\n{nota}\nPer informazioni o per spostarlo può chiamare il {telefono}.\nCordiali saluti\n{studio}";
+function pmMessaggio(p){
+  const st = D.impostazioni.studio, c = pmCliente(p);
+  let t = String((D.impostazioni.pmTesto !== PM_TESTO_V1 && D.impostazioni.pmTesto) || DEFAULT_DATA.impostazioni.pmTesto).split("\n").filter(l => !(l.trim()==="{nota}" && !p.nota)).join("\n");
+  if (!p.animale) t = t.replace(/\s*per \{animale\}/g, "").replace(/\{animale\}/g, "");
+  return t.replace(/\{cliente\}/g, c.nome||"").replace(/\{animale\}/g, p.animale||"").replace(/\{tipo\}/g, pmTipoLabel(p).toLowerCase())
+    .replace(/\{data\}/g, pmDataLunga(p)).replace(/\{studio\}/g, st.nome||"").replace(/\{telefono\}/g, D.impostazioni.pmTel||st.telefono||"").replace(/\{nota\}/g, p.nota||"").trim();
+}
+function renderPromemoria(){
+  if (!$("pmTipo").options.length || $("pmTipo").dataset.v !== D.impostazioni.pmTipi){
+    const cur = $("pmTipo").value; $("pmTipo").dataset.v = D.impostazioni.pmTipi;
+    $("pmTipo").innerHTML = `<option value="">Tutti</option>` + pmTipi().map(t=>`<option ${t===cur?"selected":""}>${esc(t)}</option>`).join("");
+  }
+  const mode = $("pmStato").value, tipo = $("pmTipo").value, q = norm($("pmCerca").value).split(" ").filter(Boolean);
+  let list = D.promemoria.filter(p=>{
+    const s = pmStatoDi(p);
+    if (mode==="dafare" && p.stato!=="attivo") return false;
+    if (mode==="scaduti" && s!=="scaduto") return false;
+    if (mode==="fatti" && p.stato==="attivo") return false;
+    if (tipo && p.tipo!==tipo) return false;
+    const c = pmCliente(p); const h = norm([c.nome, c.tel, c.email, p.animale, p.tipo, p.nota].join(" "));
+    return q.every(w=>h.includes(w));
+  });
+  list.sort((a,b)=> mode==="fatti" ? b.data.localeCompare(a.data) : a.data.localeCompare(b.data));
+  const nScad = D.promemoria.filter(p=>pmStatoDi(p)==="scaduto").length, nPresto = D.promemoria.filter(p=>pmStatoDi(p)==="presto").length;
+  $("pmInfo").innerHTML = `${list.length} promemoria · <b style="color:#c5221f">${nScad} scaduti</b> · <b style="color:#b06000">${nPresto} entro ${+D.impostazioni.pmGiorni||0} giorni</b> · ${pmDaAvvisare().length} ancora da avvisare`;
+  $("pmBody").innerHTML = list.map(p=>{
+    const c = pmCliente(p), s = pmStatoDi(p), av = (p.avvisi||[]).at(-1);
+    const cls = s==="scaduto" ? "pm-scad" : s==="presto" ? "pm-presto" : p.stato!=="attivo" ? "pm-fatto" : "";
+    return `<tr class="${cls}"><td style="white-space:nowrap">${fmtDate(p.data)}${s==="scaduto"?"<br><small>scaduto</small>":""}</td>
+      <td><b>${esc(c.nome)}</b></td><td style="font-size:13px">${esc(c.tel||"")}${c.tel&&c.email?"<br>":""}${esc(c.email||"")}${!c.tel&&!c.email?'<span class="muted">nessun recapito</span>':""}</td>
+      <td>${esc(p.animale||"")}</td><td>${esc(pmTipoLabel(p))}</td><td style="font-size:13px">${esc(p.nota||"")}</td>
+      <td style="font-size:12px;white-space:nowrap">${av ? `${av.canale==="email"?"✉":"🟢"} ${fmtDate(av.data.slice(0,10))}${p.avvisi.length>1?` (${p.avvisi.length})`:""}` : '<span class="muted">—</span>'}</td>
+      <td style="text-align:right;white-space:nowrap">${p.stato==="attivo" ? `<button class="btn sm wa" onclick="pmAvvisa('${p.id}')">📣 Avvisa</button>
+        <button class="btn sm" onclick="pmFatto('${p.id}')">✓ Fatto</button>` : `<span class="tag">${p.stato==="fatto"?"fatto":"annullato"}</span> <button class="btn sm" onclick="pmRiapri('${p.id}')">Riapri</button>`}
+        <button class="btn sm" onclick="pmEdit('${p.id}')">Modifica</button>
+        <button class="btn sm danger" onclick="pmElimina('${p.id}')">✕</button></td></tr>`;
+  }).join("") || `<tr><td colspan="8" class="muted">Nessun promemoria. Si creano da «+ Nuovo promemoria», dopo il salvataggio di una fattura o dalla scheda Clienti (📅).</td></tr>`;
+  pmBadge();
+}
+function pmBadge(){ const n = D ? pmDaAvvisare().length : 0, b = $("navPromBadge"); b.textContent = n; b.classList.toggle("hidden", !n); }
+["pmStato","pmTipo"].forEach(id=>$(id).onchange = renderPromemoria); $("pmCerca").oninput = renderPromemoria;
+$("pmNuovo").onclick = ()=> pmEdit(null);
+
+function pmEdit(id, preset){
+  const p = id ? D.promemoria.find(x=>x.id===id) : {clienteId:"", animale:"", tipo:pmTipi()[0]||"", data:"", ora:"", nota:"", ...(preset||{})};
+  const fixed = !!p.clienteId;
+  const c0 = fixed ? pmCliente(p) : null;
+  const aniDi = cid => [...new Set([...(D.clienti.find(c=>c.id===cid)?.animali||[]).map(aniLabel), ...D.promemoria.filter(x=>x.clienteId===cid && x.animale).map(x=>x.animale)])];
+  const animali = p.clienteId ? aniDi(p.clienteId) : [];
+  const tipi = pmTipi(); if (p.tipo && !tipi.includes(p.tipo)) tipi.push(p.tipo);
+  $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(600px,95vw)">
+    <h2>📅 ${id ? "Modifica promemoria" : "Nuovo promemoria"}</h2>
+    <div class="grid2">
+      <div class="field full"><label>Cliente</label>${fixed ? `<div style="padding:8px 0"><b>${esc(c0.nome)}</b> <span class="muted">${esc([c0.tel, c0.email].filter(Boolean).join(" · "))}</span></div>`
+        : `<input id="pmCli" list="pmCliList" placeholder="Scrivi il nome del cliente…" autocomplete="off"><datalist id="pmCliList">${[...D.clienti].sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>`<option value="${esc(c.nome)}${c.cf?" · "+esc(c.cf):""}">`).join("")}</datalist>`}</div>
+      <div class="field"><label>Animale (facoltativo)</label><input id="pmAni" list="pmAniList" value="${esc(p.animale||"")}" placeholder="es. Fido (cane)"><datalist id="pmAniList">${animali.map(a=>`<option value="${esc(a)}">`).join("")}</datalist></div>
+      <div class="field"><label>Tipo</label><select id="pmTip">${tipi.map(t=>`<option ${t===p.tipo?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+      <div class="field"><label>Data</label><input id="pmData" type="date" value="${esc(p.data||"")}"></div>
+      <div class="field hidden" id="pmTipAltroF"><label>Specifica il tipo</label><input id="pmTipAltro" value="${esc(p.tipoAltro||"")}" placeholder="es. Medicazione"></div>
+      <div class="field full"><div class="row" style="gap:6px">${[["1 sett.",7,"d"],["2 sett.",14,"d"],["28 gg",28,"d"],["1 mese",1,"m"],["3 mesi",3,"m"],["6 mesi",6,"m"],["12 mesi",12,"m"]].map(([l,n,u])=>`<button class="btn sm" data-n="${n}" data-u="${u}">${l}</button>`).join("")}<span class="muted" style="font-size:12px;align-self:center">da oggi</span></div></div>
+      <div class="field full"><label>Nota (facoltativa, compare nel messaggio)</label><input id="pmNota" value="${esc(p.nota||"")}" placeholder="es. portarlo a digiuno"></div>
+    </div>
+    <div class="row" style="margin-top:16px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn wa" id="pmSalvaWa" title="Salva e apri WhatsApp con il messaggio pronto">🟢 Salva e WhatsApp</button><button class="btn" id="pmSalvaMail" title="Salva e invia subito l'email al cliente">✉ Salva e email</button><button class="btn pri" id="pmSalva">Salva</button></div></div></div>`;
+  document.querySelectorAll("#modalRoot [data-n]").forEach(b=>b.onclick = ()=>{ const n = +b.dataset.n; $("pmData").value = b.dataset.u==="d" ? addDays(todayISO(), n) : addMonths(todayISO(), n); });
+  (fixed ? $("pmData") : $("pmCli")).focus();
+  const pmAltro = ()=>{ const on = $("pmTip").value==="Altro"; $("pmTipAltroF").classList.toggle("hidden", !on); if (on && !$("pmTipAltro").value) $("pmTipAltro").focus(); };
+  $("pmTip").onchange = pmAltro; $("pmTipAltroF").classList.toggle("hidden", $("pmTip").value!=="Altro");
+  if (!id && fixed && animali.length === 1 && !p.animale) $("pmAni").value = animali[0];
+  const pmFindCli = ()=>{ const v = ($("pmCli")?.value||"").trim(); const cf = (v.split(" · ")[1]||"").trim(), nome = v.split(" · ")[0].trim();
+    return D.clienti.find(c=>cf && c.cf===cf) || D.clienti.find(c=>norm(c.nome)===norm(nome)); };
+  if (!fixed) $("pmCli").onchange = ()=>{ const c = pmFindCli(); const a = c ? aniDi(c.id) : [];
+    $("pmAniList").innerHTML = a.map(x=>`<option value="${esc(x)}">`).join(""); if (a.length === 1 && !$("pmAni").value) $("pmAni").value = a[0]; };
+  const pmSalvaRec = ()=>{
+    let clienteId = p.clienteId;
+    if (!fixed){
+      const v = $("pmCli").value.trim(); const cf = (v.split(" · ")[1]||"").trim(), nome = v.split(" · ")[0].trim();
+      const c = D.clienti.find(c=>cf && c.cf===cf) || D.clienti.find(c=>norm(c.nome)===norm(nome));
+      if (!c){ alert("Scegli il cliente dall'elenco (se è nuovo, crealo prima in Clienti)."); $("pmCli").focus(); return null; }
+      clienteId = c.id;
+    }
+    if ($("pmTip").value==="Altro" && !$("pmTipAltro").value.trim()){ alert("Hai scelto «Altro»: scrivi di che tipo di promemoria si tratta."); $("pmTipAltro").focus(); return null; }
+    const data = $("pmData").value; if (!data){ alert("Indica la data del promemoria."); $("pmData").focus(); return null; }
+    const rec = {clienteId, clienteNome: D.clienti.find(c=>c.id===clienteId)?.nome || p.clienteNome || "", animale:$("pmAni").value.trim(),     tipo:$("pmTip").value, tipoAltro: $("pmTip").value==="Altro" ? $("pmTipAltro").value.trim() : "",
+          data, nota:$("pmNota").value.trim()};
+    let out = p;
+    if (id){ const changed = p.data !== data; delete p.ora; Object.assign(p, rec); if (changed) p.avvisi = []; }
+    else { out = {id:uid("m"), ...rec, stato:"attivo", avvisi:[], creato:new Date().toISOString(), fatturaId:preset?.fatturaId||null}; D.promemoria.push(out); }
+    save(); closeModal(); renderPromemoria(); renderBanner();
+    return out;
+  };
+  $("pmSalva").onclick = ()=>{ const r = pmSalvaRec(); if (r) toast(`Promemoria salvato: ${fmtDate(r.data)}`); };
+  $("pmSalvaWa").onclick = ()=>{ const r = pmSalvaRec(); if (!r) return; const c = pmCliente(r);
+    if (pmTelefono(c.tel||"")) pmInviaWa(r, c.tel, pmMessaggio(r)); else { pmAvvisa(r.id); alert("Promemoria salvato. Il cliente non ha un cellulare in anagrafica: inseriscilo qui."); } };
+  $("pmSalvaMail").onclick = async ()=>{ const r = pmSalvaRec(); if (!r) return; const c = pmCliente(r);
+    if (!EMAIL_OK.test(c.email||"")){ pmAvvisa(r.id); alert("Promemoria salvato. Il cliente non ha un'email in anagrafica: inseriscila qui."); return; }
+    toast("Invio email in corso…");
+    try { await pmInviaEmail(r, c.email, pmMessaggio(r)); toast(`Promemoria salvato e inviato a ${c.email} ✔`, 5000); }
+    catch(e){ alert("Promemoria salvato, ma invio email non riuscito: " + e.message); pmAvvisa(r.id); } };
+}
+function pmRegistra(p, canale, a){ p.avvisi = [...(p.avvisi||[]), {data:new Date().toISOString(), canale, a}]; save(); renderPromemoria(); renderBanner(); }
+function pmInviaWa(p, tel, testo){
+  window.open(`https://wa.me/${pmTelefono(tel)}?text=${encodeURIComponent(testo)}`, "_blank");
+  pmRegistra(p, "whatsapp", String(tel).trim()); toast("WhatsApp aperto: premi Invia nella chat. Avviso registrato.", 5000);
+}
+async function pmInviaEmail(p, to, testo){
+  const st = D.impostazioni.studio;
+  try {
+    const {error} = await sb.functions.invoke("invia-promemoria", {body:{to, replyTo: st.email || user.email, studioNome: st.nome,
+      subject: `Promemoria: ${pmTipoLabel(p)}${p.animale?" per "+p.animale:""} entro il ${fmtDate(p.data)}${st.nome?" - "+st.nome:""}`, text: testo}});
+    if (error){ let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+  } catch(e){ throw new Error(/Failed to fetch|NetworkError/i.test(e.message) ? "nessuna connessione a internet." : e.message); }
+  pmRegistra(p, "email", to);
+}
+function pmFatto(id){
+  const p = D.promemoria.find(x=>x.id===id); p.stato = "fatto"; p.chiuso = new Date().toISOString(); save(); renderPromemoria(); renderBanner();
+  toast("Promemoria segnato come fatto (lo ritrovi in Mostra: Fatti / annullati).", 4000);
+}
+function pmRiapri(id){ const p = D.promemoria.find(x=>x.id===id); p.stato = "attivo"; delete p.chiuso; save(); renderPromemoria(); renderBanner(); }
+function pmElimina(id){ const p = D.promemoria.find(x=>x.id===id); if (!confirm(`Eliminare il promemoria del ${fmtDate(p.data)} per ${pmCliente(p).nome}?`)) return; D.promemoria = D.promemoria.filter(x=>x.id!==id); save(); renderPromemoria(); renderBanner(); }
+
+function pmAvvisa(id){
+  const p = D.promemoria.find(x=>x.id===id), c = pmCliente(p), st = D.impostazioni.studio, ex = D.clienti.find(x=>x.id===p.clienteId);
+  $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(600px,95vw)">
+    <h2>📣 Avvisa ${esc(c.nome)}</h2>
+    <p class="muted" style="margin-top:-6px">${esc(pmTipoLabel(p))}${p.animale?" · "+esc(p.animale):""} · ${esc(pmDataLunga(p))}</p>
+    <div class="grid2">
+      <div class="field"><label>Cellulare (WhatsApp)</label><input id="avTel" value="${esc(c.tel||"")}" placeholder="es. 347 1234567"></div>
+      <div class="field"><label>Email</label><input id="avMail" type="email" value="${esc(c.email||"")}" placeholder="cliente@esempio.it"></div>
+      ${ex ? `<label class="muted full" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="avSalva" checked> Salva cellulare ed email nell'anagrafica del cliente</label>` : ""}
+      <div class="field full"><label>Messaggio</label><textarea id="avTesto" rows="8" style="width:100%;font:inherit">${esc(pmMessaggio(p))}</textarea></div>
+    </div>
+    ${(p.avvisi||[]).length ? `<p class="muted" style="font-size:12px">Già avvisato: ${p.avvisi.map(a=>`${a.canale==="email"?"email":"WhatsApp"} il ${fmtDate(a.data.slice(0,10))}`).join(", ")}</p>` : ""}
+    <div class="row" style="margin-top:12px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button>
+      <button class="btn wa" id="avWa">🟢 Apri WhatsApp</button><button class="btn pri" id="avEmail">✉ Invia email</button></div></div></div>`;
+  const salvaRecapiti = ()=>{ if (ex && $("avSalva")?.checked){ const t = $("avTel").value.trim(), m = $("avMail").value.trim(); if (t) ex.tel = t; if (m && EMAIL_OK.test(m)) ex.email = m; } };
+  $("avWa").onclick = ()=>{
+    const n = pmTelefono($("avTel").value); if (!n){ alert("Inserisci un numero di cellulare valido."); $("avTel").focus(); return; }
+    const tel = $("avTel").value, testo = $("avTesto").value; salvaRecapiti(); closeModal(); pmInviaWa(p, tel, testo);
+  };
+  $("avEmail").onclick = async ()=>{
+    const to = $("avMail").value.trim(); if (!EMAIL_OK.test(to)){ alert("Inserisci un indirizzo email valido."); $("avMail").focus(); return; }
+    const btn = $("avEmail"); btn.disabled = true; btn.textContent = "Invio in corso…";
+    try {
+      salvaRecapiti(); await pmInviaEmail(p, to, $("avTesto").value); closeModal(); toast(`Promemoria inviato a ${to} ✔`, 5000);
+    } catch(e){ alert("Invio non riuscito: " + e.message); btn.disabled = false; btn.textContent = "✉ Invia email"; }
+  };
+}
+
 /* ---------- generale ---------- */
 function renderBanner(){
   const b = $("folderBanner"), S = D.impostazioni;
@@ -1696,16 +1927,25 @@ function renderBanner(){
       <button class="btn pri" onclick="showTab('impostazioni')">Vai alle impostazioni</button></div>`;
   } else b.innerHTML = backupDue ? `<div class="banner warn">💾 È passata più di una settimana dall'ultimo backup dei dati su questo PC.
       <button class="btn pri" onclick="backupNow(false)">Salva backup ora</button></div>` : "";
+  const nPm = pmDaAvvisare().length;
+  if (nPm) b.innerHTML += `<div class="banner warn">📅 Hai <b>${nPm}</b> ${nPm===1?"cliente da avvisare":"clienti da avvisare"} per i prossimi appuntamenti.
+      <button class="btn pri" onclick="$('pmStato').value='dafare';showTab('promemoria')">Vai ai promemoria</button></div>`;
+  pmBadge();
 }
-function renderAll(){ if (!draft || !draft.id) newDraft(); renderBanner(); renderDraft(); renderStorico(); renderClienti(); renderTariffario(); renderImpostazioni(); }
+function renderAll(){ if (!draft || !draft.id) newDraft(); renderBanner(); renderDraft(); renderStorico(); renderClienti(); renderTariffario(); renderImpostazioni(); renderPromemoria(); }
 function showTab(t){
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active", b.dataset.tab===t));
   document.querySelectorAll("main > section").forEach(s=>s.classList.toggle("hidden", s.id!=="tab-"+t));
-  if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="impostazioni") renderImpostazioni();
+  if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="promemoria") renderPromemoria(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.5.1";
+const APP_VERSION = "2.6.0";
 $("appVersion").textContent = "v" + APP_VERSION;
+// versione di prova pubblicata in /prova/: barra gialla ben visibile
+if (/\/prova\//.test(location.pathname)){
+  document.title = "PROVA - " + document.title;
+  for (const el of [$("app"), $("authScreen")]) el.insertAdjacentHTML("afterbegin", `<div id="${el.id==="app"?"provaBar":"provaBar2"}" style="background:repeating-linear-gradient(45deg,#ffcc33,#ffcc33 12px,#ffd95a 12px,#ffd95a 24px);color:#5a4000;text-align:center;font-weight:700;padding:5px;font-size:13px">⚠ VERSIONE DI PROVA (v${APP_VERSION}) — i dati sono quelli veri dell'account: usa un account di prova</div>`);
+}
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(e => console.warn("service worker:", e));
 }
