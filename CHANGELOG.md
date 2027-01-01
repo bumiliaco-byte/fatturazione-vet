@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.1 — 01/01/2027
+
+- Storico fatture: pulsante **🟢 WA** per inviare la fattura via WhatsApp (scarica il PDF e apre la chat con il messaggio pronto; il PDF va allegato nella chat).
+
 ## 2.6.0 — 01/01/2027
 
 - Nuova sezione **Promemoria**: prossimi appuntamenti / vaccini con data scelta a mano o rapida (1-2 settimane, 28 giorni, 1-3-6-12 mesi), tipo (con «Altro» specificabile), animale e nota.

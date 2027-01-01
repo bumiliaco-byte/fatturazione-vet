@@ -1207,6 +1207,32 @@ function sendInvoiceDialog(id){
 }
 
 /* ---------- NUOVA FATTURA ---------- */
+function sendInvoiceWa(id){
+  const f = D.fatture.find(x=>x.id===id); if (!f) return;
+  const st = D.impostazioni.studio;
+  const cli = f.clienteId && D.clienti.find(c=>c.id===f.clienteId);
+  const tel0 = (cli && cli.tel) || f.cliente.tel || "";
+  const text = `Gentile ${f.cliente.nome},\nle inviamo la fattura n. ${f.numero}/${f.anno} del ${fmtDate(f.data)}, di importo € ${eur(f.totale)}.\nCordiali saluti\n${st.nome||""}`;
+  $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(560px,95vw)">
+    <h2>🟢 Invia fattura ${f.numero}/${f.anno} via WhatsApp</h2>
+    <div class="field"><label>Cellulare del cliente</label><input id="wTel" value="${esc(tel0)}" placeholder="es. 347 1234567"></div>
+    ${cli ? `<label class="muted" style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" id="wSaveTel" ${cli.tel ? "" : "checked"}> Salva questo numero nell'anagrafica del cliente</label>` : ""}
+    <div class="field"><label>Messaggio</label><textarea id="wText" rows="6" style="width:100%;font:inherit">${esc(text)}</textarea></div>
+    <p class="muted" style="font-size:12px">WhatsApp non permette di allegare file in automatico: il PDF viene scaricato nella cartella <b>Download</b> e si apre la chat con il messaggio pronto. Nella chat clicca 📎 (o trascina il file) per allegare il PDF, poi Invia.</p>
+    <div class="row" style="margin-top:12px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn wa" id="wSend">🟢 Scarica PDF e apri WhatsApp</button></div></div></div>`;
+  (tel0 ? $("wSend") : $("wTel")).focus();
+  $("wSend").onclick = ()=>{
+    const tel = $("wTel").value.trim(), n = pmTelefono(tel), testo = $("wText").value;
+    if (!n){ alert("Inserisci un numero di cellulare valido."); $("wTel").focus(); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(buildPDF(f).doc.output("blob")); a.download = f.pdf || pdfFileName(f); a.click();
+    window.open(`https://wa.me/${n}?text=${encodeURIComponent(testo)}`, "_blank");
+    f.invii = [...(f.invii||[]), {data: new Date().toISOString(), a: "WhatsApp " + tel}];
+    if (cli && $("wSaveTel")?.checked) cli.tel = tel;
+    save(); closeModal(); renderStorico(); toast("PDF scaricato e WhatsApp aperto: allega il PDF nella chat e premi Invia.", 7000);
+  };
+}
+
+/* ---------- NUOVA FATTURA ---------- */
 function newDraft(){
   const anno = new Date().getFullYear();
   draft = {id:null, numero: nextNumber(anno), data: todayISO(), clienteId:null, cliente:null, righe:[{descrizione:"",qta:1,prezzo:""}], pagamento: D.impostazioni.pagamento || "", opposizioneTS:false};
@@ -1430,6 +1456,7 @@ function renderStorico(){
     <td style="text-align:right;white-space:nowrap">${f.storico ? "" : `<button class="btn sm" onclick="printInvoice(D.fatture.find(x=>x.id==='${f.id}'))">🖨 Stampa</button>
       <button class="btn sm" onclick="reprint('${f.id}')">📄 PDF</button>
       <button class="btn sm" onclick="sendInvoiceDialog('${f.id}')" title="Invia la fattura al cliente via email">✉ Invia</button>
+      <button class="btn sm" onclick="sendInvoiceWa('${f.id}')" title="Invia la fattura al cliente via WhatsApp">🟢 WA</button>
       <button class="btn sm" onclick="editInvoice('${f.id}')">Modifica</button>`}
       <button class="btn sm danger" onclick="delInvoice('${f.id}')">Elimina</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Nessuna fattura.</td></tr>`;
 }
@@ -1939,7 +1966,7 @@ function showTab(t){
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="promemoria") renderPromemoria(); if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.6.0";
+const APP_VERSION = "2.6.1";
 $("appVersion").textContent = "v" + APP_VERSION;
 // versione di prova pubblicata in /prova/: barra gialla ben visibile
 if (/\/prova\//.test(location.pathname)){
