@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.2 — 01/01/2027
+
+- Nuovo ordine delle schede: Nuova fattura (in grassetto), Clienti, Tariffario, Promemoria, Codice fiscale, Storico fatture e Impostazioni (più discrete).
+- Impostazioni protette: per entrare serve la password dell'account collegato.
+
 ## 2.6.1 — 01/01/2027
 
 - Storico fatture: pulsante **🟢 WA** per inviare la fattura via WhatsApp (scarica il PDF e apre la chat con il messaggio pronto; il PDF va allegato nella chat).

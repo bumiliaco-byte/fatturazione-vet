@@ -16,6 +16,9 @@ header h1{font-size:18px;margin:0;font-weight:600}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav button{background:transparent;border:0;color:#d7ece7;padding:8px 14px;border-radius:6px;font-size:15px;cursor:pointer}
 nav button.active,nav button:hover{background:rgba(255,255,255,.18);color:#fff}
+nav button.tab-main{font-weight:700}
+nav button.tab-minor{font-size:13px;opacity:.7}
+nav button.tab-minor.active,nav button.tab-minor:hover{opacity:1}
 main{padding:20px;max-width:1200px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--bor);border-radius:10px;padding:18px;margin-bottom:16px}
 .card h2{margin:0 0 12px;font-size:17px}
@@ -107,13 +110,13 @@ tbody tr:hover{background:#f7faf9}
 <header>
   <h1>🐾 Fatturazione Ambulatorio <small id="appVersion" style="font-size:11px;font-weight:400;opacity:.7"></small></h1>
   <nav id="nav">
-    <button data-tab="fattura" class="active">Nuova fattura</button>
-    <button data-tab="storico">Storico fatture</button>
+    <button data-tab="fattura" class="active tab-main">Nuova fattura</button>
     <button data-tab="clienti">Clienti</button>
-    <button data-tab="promemoria">Promemoria <span id="navPromBadge" class="navbadge hidden"></span></button>
     <button data-tab="tariffario">Tariffario</button>
+    <button data-tab="promemoria">Promemoria <span id="navPromBadge" class="navbadge hidden"></span></button>
     <button data-tab="cf">Codice fiscale</button>
-    <button data-tab="impostazioni">Impostazioni</button>
+    <button class="tab-minor" data-tab="storico">Storico fatture</button>
+    <button class="tab-minor" data-tab="impostazioni">Impostazioni</button>
   </nav>
   <div id="userBox"><span id="syncStatus"></span><span id="userEmail"></span><button id="btnLogout">Esci</button></div>
 </header>
@@ -1951,7 +1954,7 @@ function renderBanner(){
   const b = $("folderBanner"), S = D.impostazioni;
   if (!S.studio.nome && !D.clienti.length && !D.fatture.length){
     b.innerHTML = `<div class="banner warn">👋 Benvenuto! Prima di emettere fatture inserisci i dati del tuo studio (e, se vuoi, il logo) in Impostazioni. Se hai già un file di dati (.json) puoi importarlo da lì.
-      <button class="btn pri" onclick="showTab('impostazioni')">Vai alle impostazioni</button></div>`;
+      <button class="btn pri" onclick="apriImpostazioni()">Vai alle impostazioni</button></div>`;
   } else b.innerHTML = backupDue ? `<div class="banner warn">💾 È passata più di una settimana dall'ultimo backup dei dati su questo PC.
       <button class="btn pri" onclick="backupNow(false)">Salva backup ora</button></div>` : "";
   const nPm = pmDaAvvisare().length;
@@ -1965,8 +1968,29 @@ function showTab(t){
   document.querySelectorAll("main > section").forEach(s=>s.classList.toggle("hidden", s.id!=="tab-"+t));
   if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="promemoria") renderPromemoria(); if (t==="impostazioni") renderImpostazioni();
 }
-$("nav").onclick = e=>{ const t = e.target.dataset.tab; if (!t) return; if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
-const APP_VERSION = "2.6.1";
+$("nav").onclick = e=>{ const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t) return; if (t==="impostazioni"){ apriImpostazioni(); return; } if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
+// Impostazioni protette: chiede la password dell'account collegato
+function apriImpostazioni(){
+  $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(420px,95vw)">
+    <h2>\u{1F512} Impostazioni</h2><p class="muted" style="margin-top:-6px">Per entrare inserisci la password dell'account <b>${esc(user?.email||"")}</b>.</p>
+    <form id="impForm"><input type="email" autocomplete="username" value="${esc(user?.email||"")}" hidden>
+    <div class="field"><label>Password</label><input id="impPwd" type="password" autocomplete="current-password"></div>
+    <div class="row" style="margin-top:12px"><span style="flex:1"></span><button type="button" class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="impOk">Entra</button></div></form></div></div>`;
+  $("impPwd").focus();
+  $("impForm").onsubmit = async e=>{
+    e.preventDefault(); const pw = $("impPwd").value; if (!pw){ $("impPwd").focus(); return; }
+    const b = $("impOk"); b.disabled = true; b.textContent = "Verifica\u2026";
+    try {
+      const {error} = await sb.auth.signInWithPassword({email:user.email, password:pw});
+      if (error) throw error;
+      closeModal(); showTab("impostazioni");
+    } catch(err){
+      const m = /Failed to fetch|NetworkError/i.test(err.message) ? "Nessuna connessione a internet: non posso verificare la password." : "Password non corretta.";
+      alert(m); b.disabled = false; b.textContent = "Entra"; $("impPwd").select();
+    }
+  };
+}
+const APP_VERSION = "2.6.2";
 $("appVersion").textContent = "v" + APP_VERSION;
 // versione di prova pubblicata in /prova/: barra gialla ben visibile
 if (/\/prova\//.test(location.pathname)){
