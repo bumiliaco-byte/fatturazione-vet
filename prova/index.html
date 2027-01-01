@@ -1882,7 +1882,7 @@ async function pmInviaEmail(p, to, testo){
 }
 function pmFatto(id){
   const p = D.promemoria.find(x=>x.id===id); p.stato = "fatto"; p.chiuso = new Date().toISOString(); save(); renderPromemoria(); renderBanner();
-  if (confirm(`Promemoria segnato come fatto.\n\nVuoi fissare il prossimo per ${pmCliente(p).nome}${p.animale?" ("+p.animale+")":""}?`)) pmEdit(null, {clienteId:p.clienteId, animale:p.animale, tipo:p.tipo, tipoAltro:p.tipoAltro});
+  toast("Promemoria segnato come fatto (lo ritrovi in Mostra: Fatti / annullati).", 4000);
 }
 function pmRiapri(id){ const p = D.promemoria.find(x=>x.id===id); p.stato = "attivo"; delete p.chiuso; save(); renderPromemoria(); renderBanner(); }
 function pmElimina(id){ const p = D.promemoria.find(x=>x.id===id); if (!confirm(`Eliminare il promemoria del ${fmtDate(p.data)} per ${pmCliente(p).nome}?`)) return; D.promemoria = D.promemoria.filter(x=>x.id!==id); save(); renderPromemoria(); renderBanner(); }
