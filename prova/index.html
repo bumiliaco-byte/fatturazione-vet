@@ -1829,7 +1829,7 @@ function pmEdit(id, preset){
       <div class="field full"><div class="row" style="gap:6px">${[["1 sett.",7,"d"],["2 sett.",14,"d"],["28 gg",28,"d"],["1 mese",1,"m"],["3 mesi",3,"m"],["6 mesi",6,"m"],["12 mesi",12,"m"]].map(([l,n,u])=>`<button class="btn sm" data-n="${n}" data-u="${u}">${l}</button>`).join("")}<span class="muted" style="font-size:12px;align-self:center">da oggi</span></div></div>
       <div class="field full"><label>Nota (facoltativa, compare nel messaggio)</label><input id="pmNota" value="${esc(p.nota||"")}" placeholder="es. portarlo a digiuno"></div>
     </div>
-    <div class="row" style="margin-top:16px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="pmSalva">Salva</button></div></div></div>`;
+    <div class="row" style="margin-top:16px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn wa" id="pmSalvaWa" title="Salva e apri WhatsApp con il messaggio pronto">🟢 Salva e WhatsApp</button><button class="btn" id="pmSalvaMail" title="Salva e invia subito l'email al cliente">✉ Salva e email</button><button class="btn pri" id="pmSalva">Salva</button></div></div></div>`;
   document.querySelectorAll("#modalRoot [data-n]").forEach(b=>b.onclick = ()=>{ const n = +b.dataset.n; $("pmData").value = b.dataset.u==="d" ? addDays(todayISO(), n) : addMonths(todayISO(), n); });
   (fixed ? $("pmData") : $("pmCli")).focus();
   const pmAltro = ()=>{ const on = $("pmTip").value==="Altro"; $("pmTipAltroF").classList.toggle("hidden", !on); if (on && !$("pmTipAltro").value) $("pmTipAltro").focus(); };
@@ -1839,23 +1839,46 @@ function pmEdit(id, preset){
     return D.clienti.find(c=>cf && c.cf===cf) || D.clienti.find(c=>norm(c.nome)===norm(nome)); };
   if (!fixed) $("pmCli").onchange = ()=>{ const c = pmFindCli(); const a = c ? aniDi(c.id) : [];
     $("pmAniList").innerHTML = a.map(x=>`<option value="${esc(x)}">`).join(""); if (a.length === 1 && !$("pmAni").value) $("pmAni").value = a[0]; };
-  $("pmSalva").onclick = ()=>{
+  const pmSalvaRec = ()=>{
     let clienteId = p.clienteId;
     if (!fixed){
       const v = $("pmCli").value.trim(); const cf = (v.split(" · ")[1]||"").trim(), nome = v.split(" · ")[0].trim();
       const c = D.clienti.find(c=>cf && c.cf===cf) || D.clienti.find(c=>norm(c.nome)===norm(nome));
-      if (!c){ alert("Scegli il cliente dall'elenco (se è nuovo, crealo prima in Clienti)."); $("pmCli").focus(); return; }
+      if (!c){ alert("Scegli il cliente dall'elenco (se è nuovo, crealo prima in Clienti)."); $("pmCli").focus(); return null; }
       clienteId = c.id;
     }
-    if ($("pmTip").value==="Altro" && !$("pmTipAltro").value.trim()){ alert("Hai scelto «Altro»: scrivi di che tipo di promemoria si tratta."); $("pmTipAltro").focus(); return; }
-    const data = $("pmData").value; if (!data){ alert("Indica la data del promemoria."); $("pmData").focus(); return; }
+    if ($("pmTip").value==="Altro" && !$("pmTipAltro").value.trim()){ alert("Hai scelto «Altro»: scrivi di che tipo di promemoria si tratta."); $("pmTipAltro").focus(); return null; }
+    const data = $("pmData").value; if (!data){ alert("Indica la data del promemoria."); $("pmData").focus(); return null; }
     const rec = {clienteId, clienteNome: D.clienti.find(c=>c.id===clienteId)?.nome || p.clienteNome || "", animale:$("pmAni").value.trim(),     tipo:$("pmTip").value, tipoAltro: $("pmTip").value==="Altro" ? $("pmTipAltro").value.trim() : "",
           data, nota:$("pmNota").value.trim()};
+    let out = p;
     if (id){ const changed = p.data !== data; delete p.ora; Object.assign(p, rec); if (changed) p.avvisi = []; }
-    else D.promemoria.push({id:uid("m"), ...rec, stato:"attivo", avvisi:[], creato:new Date().toISOString(), fatturaId:preset?.fatturaId||null});
+    else { out = {id:uid("m"), ...rec, stato:"attivo", avvisi:[], creato:new Date().toISOString(), fatturaId:preset?.fatturaId||null}; D.promemoria.push(out); }
     save(); closeModal(); renderPromemoria(); renderBanner();
-    toast(`Promemoria salvato: ${fmtDate(data)}`);
+    return out;
   };
+  $("pmSalva").onclick = ()=>{ const r = pmSalvaRec(); if (r) toast(`Promemoria salvato: ${fmtDate(r.data)}`); };
+  $("pmSalvaWa").onclick = ()=>{ const r = pmSalvaRec(); if (!r) return; const c = pmCliente(r);
+    if (pmTelefono(c.tel||"")) pmInviaWa(r, c.tel, pmMessaggio(r)); else { pmAvvisa(r.id); alert("Promemoria salvato. Il cliente non ha un cellulare in anagrafica: inseriscilo qui."); } };
+  $("pmSalvaMail").onclick = async ()=>{ const r = pmSalvaRec(); if (!r) return; const c = pmCliente(r);
+    if (!EMAIL_OK.test(c.email||"")){ pmAvvisa(r.id); alert("Promemoria salvato. Il cliente non ha un'email in anagrafica: inseriscila qui."); return; }
+    toast("Invio email in corso…");
+    try { await pmInviaEmail(r, c.email, pmMessaggio(r)); toast(`Promemoria salvato e inviato a ${c.email} ✔`, 5000); }
+    catch(e){ alert("Promemoria salvato, ma invio email non riuscito: " + e.message); pmAvvisa(r.id); } };
+}
+function pmRegistra(p, canale, a){ p.avvisi = [...(p.avvisi||[]), {data:new Date().toISOString(), canale, a}]; save(); renderPromemoria(); renderBanner(); }
+function pmInviaWa(p, tel, testo){
+  window.open(`https://wa.me/${pmTelefono(tel)}?text=${encodeURIComponent(testo)}`, "_blank");
+  pmRegistra(p, "whatsapp", String(tel).trim()); toast("WhatsApp aperto: premi Invia nella chat. Avviso registrato.", 5000);
+}
+async function pmInviaEmail(p, to, testo){
+  const st = D.impostazioni.studio;
+  try {
+    const {error} = await sb.functions.invoke("invia-promemoria", {body:{to, replyTo: st.email || user.email, studioNome: st.nome,
+      subject: `Promemoria: ${pmTipoLabel(p)}${p.animale?" per "+p.animale:""} - ${fmtDate(p.data)}${st.nome?" - "+st.nome:""}`, text: testo}});
+    if (error){ let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+  } catch(e){ throw new Error(/Failed to fetch|NetworkError/i.test(e.message) ? "nessuna connessione a internet." : e.message); }
+  pmRegistra(p, "email", to);
 }
 function pmFatto(id){
   const p = D.promemoria.find(x=>x.id===id); p.stato = "fatto"; p.chiuso = new Date().toISOString(); save(); renderPromemoria(); renderBanner();
@@ -1879,21 +1902,16 @@ function pmAvvisa(id){
     <div class="row" style="margin-top:12px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button>
       <button class="btn wa" id="avWa">🟢 Apri WhatsApp</button><button class="btn pri" id="avEmail">✉ Invia email</button></div></div></div>`;
   const salvaRecapiti = ()=>{ if (ex && $("avSalva")?.checked){ const t = $("avTel").value.trim(), m = $("avMail").value.trim(); if (t) ex.tel = t; if (m && EMAIL_OK.test(m)) ex.email = m; } };
-  const registra = (canale, a)=>{ p.avvisi = [...(p.avvisi||[]), {data:new Date().toISOString(), canale, a}]; salvaRecapiti(); save(); renderPromemoria(); renderBanner(); };
   $("avWa").onclick = ()=>{
     const n = pmTelefono($("avTel").value); if (!n){ alert("Inserisci un numero di cellulare valido."); $("avTel").focus(); return; }
-    window.open(`https://wa.me/${n}?text=${encodeURIComponent($("avTesto").value)}`, "_blank");
-    registra("whatsapp", $("avTel").value.trim()); closeModal(); toast("WhatsApp aperto: premi Invia nella chat. Avviso registrato.", 5000);
+    salvaRecapiti(); closeModal(); pmInviaWa(p, $("avTel").value, $("avTesto").value);
   };
   $("avEmail").onclick = async ()=>{
     const to = $("avMail").value.trim(); if (!EMAIL_OK.test(to)){ alert("Inserisci un indirizzo email valido."); $("avMail").focus(); return; }
     const btn = $("avEmail"); btn.disabled = true; btn.textContent = "Invio in corso…";
     try {
-      const {error} = await sb.functions.invoke("invia-promemoria", {body:{to, replyTo: st.email || user.email, studioNome: st.nome,
-        subject: `Promemoria: ${pmTipoLabel(p)}${p.animale?" per "+p.animale:""} - ${fmtDate(p.data)}${st.nome?" - "+st.nome:""}`, text: $("avTesto").value}});
-      if (error){ let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
-      registra("email", to); closeModal(); toast(`Promemoria inviato a ${to} ✔`, 5000);
-    } catch(e){ alert("Invio non riuscito: " + (/Failed to fetch|NetworkError/i.test(e.message) ? "nessuna connessione a internet." : e.message)); btn.disabled = false; btn.textContent = "✉ Invia email"; }
+      salvaRecapiti(); await pmInviaEmail(p, to, $("avTesto").value); closeModal(); toast(`Promemoria inviato a ${to} ✔`, 5000);
+    } catch(e){ alert("Invio non riuscito: " + e.message); btn.disabled = false; btn.textContent = "✉ Invia email"; }
   };
 }
 
