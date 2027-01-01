@@ -718,10 +718,11 @@ const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",tele
 // modalità di pagamento (tutte tracciabili tranne i contanti: serve per la detrazione e per il Sistema TS)
 const PAGAMENTI = ["Contanti", "POS / carta", "Bonifico", "Assegno"];
 // animali dei clienti
-const SPECIE = ["Cane", "Gatto", "Coniglio", "Furetto", "Criceto", "Cavia", "Uccello", "Rettile", "Cavallo", "Altro"];
-const ANI_ICON = {cane:"🐕", gatto:"🐈", coniglio:"🐇", furetto:"🦦", criceto:"🐹", cavia:"🐹", uccello:"🐦", rettile:"🦎", cavallo:"🐎"};
-const aniLabel = a => a.nome + (a.specie ? ` (${a.specie.toLowerCase()})` : "");
-const aniChips = c => (c.animali||[]).map(a=>`<span class="anichip" title="${esc([a.specie, a.razza].filter(Boolean).join(" · "))}">${ANI_ICON[(a.specie||"").toLowerCase()]||"🐾"} ${esc(a.nome||a.specie)}</span>`).join(" ");
+const SPECIE = ["Cane", "Gatto"];
+const ANI_ICON = {cane:"\u{1F415}", gatto:"\u{1F408}"};
+const aniSesso = a => a.sesso==="M" ? "maschio" : a.sesso==="F" ? "femmina" : "";
+const aniLabel = a => a.nome + ((a.specie || a.sesso) ? ` (${[(a.specie||"").toLowerCase(), aniSesso(a)].filter(Boolean).join(", ")})` : "");
+const aniChips = c => (c.animali||[]).map(a=>`<span class="anichip" title="${esc([a.specie, aniSesso(a)].filter(Boolean).join(" \u00b7 "))}">${ANI_ICON[(a.specie||"").toLowerCase()]||"\u{1F43E}"} ${esc(a.nome||a.specie)}${a.sesso?` <small>${a.sesso==="M"?"\u2642":"\u2640"}</small>`:""}</span>`).join(" ");
 const pagOptions = (sel, empty) => `<option value="">${empty}</option>` + PAGAMENTI.map(p=>`<option ${p===sel?"selected":""}>${p}</option>`).join("");
 
 let D = null;          // dati
@@ -1497,25 +1498,28 @@ function editCliente(id, forInvoice, presetName, presetObj){
     <div class="grid2">${CF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="cf_${k}" value="${esc(c[k]||"")}">${k==="cf" ? `<div class="cfmsg" id="cfMsg"></div>` : ""}</div>`).join("")}</div>
     <h3 style="margin:18px 0 6px;font-size:15px">🐾 Animali</h3>
     <div id="aniRows"></div>
-    <datalist id="dlSpecie">${SPECIE.map(s=>`<option value="${s}">`).join("")}</datalist>
+
     <button class="btn sm" id="aniAdd" type="button">+ Aggiungi animale</button>
     <div class="row" style="margin-top:16px">${id ? `<button class="btn danger" onclick="delCliente('${id}')">🗑 Elimina cliente</button>` : ""}<span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="cfSave">Salva</button></div></div></div>`;
   $("cf_nome").focus();
   const cfLive = ()=>{ const v = $("cf_cf").value.toUpperCase().replace(/\s/g,""), m = cfIssue(v), el = $("cfMsg");
     el.className = "cfmsg " + (v ? (m ? "err" : "ok") : ""); el.innerHTML = !v ? "" : m ? `<span class="cfbad" style="margin:0 4px 0 0">!</span>${esc(m)}` : "✓ Codice corretto"; };
   $("cf_cf").oninput = cfLive; cfLive();
-  const aniRow = a => `<div class="row anirow" style="gap:8px;margin-bottom:6px;align-items:center">
-      <input class="aniNome" placeholder="Nome (es. Fido)" value="${esc(a.nome||"")}" style="flex:1">
-      <input class="aniSpecie" list="dlSpecie" placeholder="Specie (es. Cane)" value="${esc(a.specie||"")}" style="width:170px">
-      <input class="aniRazza" placeholder="Razza (facoltativa)" value="${esc(a.razza||"")}" style="width:170px">
+  const aniRow = a => `<div class="row anirow" style="gap:6px;flex-wrap:nowrap;margin-bottom:6px;align-items:center">
+      <input class="aniNome" placeholder="Nome (es. Fido)" value="${esc(a.nome||"")}" style="flex:1;min-width:110px">
+      <select class="aniTipo" style="width:95px;flex:none">${["Cane","Gatto","Altro"].map(s=>`<option ${s===(SPECIE.includes(a.specie) ? a.specie : (a.specie ? "Altro" : "Cane"))?"selected":""}>${s}</option>`).join("")}</select>
+      <input class="aniSpecie ${SPECIE.includes(a.specie)||!a.specie ? "hidden" : ""}" placeholder="Quale? (es. Coniglio)" value="${esc(SPECIE.includes(a.specie) ? "" : (a.specie||""))}" style="width:125px;flex:none">
+      <select class="aniSesso" style="width:110px;flex:none"><option value="">Sesso</option><option value="M" ${a.sesso==="M"?"selected":""}>Maschio</option><option value="F" ${a.sesso==="F"?"selected":""}>Femmina</option></select>
       <button class="btn sm danger" type="button" title="Rimuovi" onclick="this.parentElement.remove()">✕</button></div>`;
   $("aniRows").innerHTML = (c.animali||[]).map(aniRow).join("");
+  $("aniRows").onchange = e=>{ if (e.target.classList.contains("aniTipo")){ const q = e.target.parentElement.querySelector(".aniSpecie"); q.classList.toggle("hidden", e.target.value!=="Altro"); if (e.target.value==="Altro") q.focus(); } };
   $("aniAdd").onclick = ()=>{ $("aniRows").insertAdjacentHTML("beforeend", aniRow({})); $("aniRows").lastElementChild.querySelector(".aniNome").focus(); };
   if (!(c.animali||[]).length) $("aniRows").innerHTML = aniRow({});
   $("cfSave").onclick = ()=>{
     const v = Object.fromEntries(CF.map(([k])=>[k, $("cf_"+k).value.replace(/\s+/g," ").trim()]));
     v.animali = [...document.querySelectorAll("#aniRows .anirow")].map(r=>({nome:proper(r.querySelector(".aniNome").value.replace(/\s+/g," ").trim()),
-      specie:proper(r.querySelector(".aniSpecie").value.trim()), razza:r.querySelector(".aniRazza").value.replace(/\s+/g," ").trim()})).filter(a=>a.nome || a.specie);
+      specie: r.querySelector(".aniTipo").value==="Altro" ? proper(r.querySelector(".aniSpecie").value.trim()) : r.querySelector(".aniTipo").value,
+      sesso: r.querySelector(".aniSesso").value, razza:""})).filter(a=>a.nome);
     if (!v.nome){ alert("Il nome è obbligatorio."); return; }
     v.nome = proper(v.nome); v.via = proper(v.via); v.citta = proper(v.citta); v.prov = v.prov.toUpperCase(); v.cf = v.cf.toUpperCase().replace(/\s/g,"");
     const cfErr = cfIssue(v.cf);
@@ -1756,7 +1760,8 @@ const pmTipi = () => String(D.impostazioni.pmTipi||"").split(",").map(s=>s.trim(
 const pmCliente = p => D.clienti.find(c=>c.id===p.clienteId) || {nome:p.clienteNome||"(cliente eliminato)"};
 const pmStatoDi = p => { if (p.stato !== "attivo") return p.stato; const oggi = todayISO(); return p.data < oggi ? "scaduto" : p.data <= addDays(oggi, +D.impostazioni.pmGiorni||0) ? "presto" : "futuro"; };
 const pmDaAvvisare = () => D.promemoria.filter(p=>p.stato==="attivo" && ["scaduto","presto"].includes(pmStatoDi(p)) && !(p.avvisi||[]).length);
-const pmDataLunga = p => new Date(p.data + "T12:00:00").toLocaleDateString("it-IT",{weekday:"long", day:"numeric", month:"long", year:"numeric"}) + (p.ora ? ` alle ore ${p.ora}` : "");
+const pmDataLunga = p => new Date(p.data + "T12:00:00").toLocaleDateString("it-IT",{weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const pmTipoLabel = p => p.tipo==="Altro" && p.tipoAltro ? p.tipoAltro : (p.tipo||"");
 function pmTelefono(t){
   let n = String(t||"").replace(/[^\d+]/g,""); if (!n) return "";
   if (n.startsWith("+")) n = n.slice(1); else if (n.startsWith("00")) n = n.slice(2); else if (/^3\d{8,9}$/.test(n) || /^0\d{5,10}$/.test(n)) n = "39" + n;
@@ -1766,7 +1771,7 @@ function pmMessaggio(p){
   const st = D.impostazioni.studio, c = pmCliente(p);
   let t = String(D.impostazioni.pmTesto || DEFAULT_DATA.impostazioni.pmTesto).split("\n").filter(l => !(l.trim()==="{nota}" && !p.nota)).join("\n");
   if (!p.animale) t = t.replace(/\s*per \{animale\}/g, "").replace(/\{animale\}/g, "");
-  return t.replace(/\{cliente\}/g, c.nome||"").replace(/\{animale\}/g, p.animale||"").replace(/\{tipo\}/g, (p.tipo||"").toLowerCase())
+  return t.replace(/\{cliente\}/g, c.nome||"").replace(/\{animale\}/g, p.animale||"").replace(/\{tipo\}/g, pmTipoLabel(p).toLowerCase())
     .replace(/\{data\}/g, pmDataLunga(p)).replace(/\{studio\}/g, st.nome||"").replace(/\{telefono\}/g, st.telefono||"").replace(/\{nota\}/g, p.nota||"").trim();
 }
 function renderPromemoria(){
@@ -1784,15 +1789,15 @@ function renderPromemoria(){
     const c = pmCliente(p); const h = norm([c.nome, c.tel, c.email, p.animale, p.tipo, p.nota].join(" "));
     return q.every(w=>h.includes(w));
   });
-  list.sort((a,b)=> mode==="fatti" ? b.data.localeCompare(a.data) : a.data.localeCompare(b.data) || (a.ora||"").localeCompare(b.ora||""));
+  list.sort((a,b)=> mode==="fatti" ? b.data.localeCompare(a.data) : a.data.localeCompare(b.data));
   const nScad = D.promemoria.filter(p=>pmStatoDi(p)==="scaduto").length, nPresto = D.promemoria.filter(p=>pmStatoDi(p)==="presto").length;
   $("pmInfo").innerHTML = `${list.length} promemoria · <b style="color:#c5221f">${nScad} scaduti</b> · <b style="color:#b06000">${nPresto} entro ${+D.impostazioni.pmGiorni||0} giorni</b> · ${pmDaAvvisare().length} ancora da avvisare`;
   $("pmBody").innerHTML = list.map(p=>{
     const c = pmCliente(p), s = pmStatoDi(p), av = (p.avvisi||[]).at(-1);
     const cls = s==="scaduto" ? "pm-scad" : s==="presto" ? "pm-presto" : p.stato!=="attivo" ? "pm-fatto" : "";
-    return `<tr class="${cls}"><td style="white-space:nowrap">${fmtDate(p.data)}${p.ora?`<br><small>${esc(p.ora)}</small>`:""}${s==="scaduto"?"<br><small>scaduto</small>":""}</td>
+    return `<tr class="${cls}"><td style="white-space:nowrap">${fmtDate(p.data)}${s==="scaduto"?"<br><small>scaduto</small>":""}</td>
       <td><b>${esc(c.nome)}</b></td><td style="font-size:13px">${esc(c.tel||"")}${c.tel&&c.email?"<br>":""}${esc(c.email||"")}${!c.tel&&!c.email?'<span class="muted">nessun recapito</span>':""}</td>
-      <td>${esc(p.animale||"")}</td><td>${esc(p.tipo||"")}</td><td style="font-size:13px">${esc(p.nota||"")}</td>
+      <td>${esc(p.animale||"")}</td><td>${esc(pmTipoLabel(p))}</td><td style="font-size:13px">${esc(p.nota||"")}</td>
       <td style="font-size:12px;white-space:nowrap">${av ? `${av.canale==="email"?"✉":"🟢"} ${fmtDate(av.data.slice(0,10))}${p.avvisi.length>1?` (${p.avvisi.length})`:""}` : '<span class="muted">—</span>'}</td>
       <td style="text-align:right;white-space:nowrap">${p.stato==="attivo" ? `<button class="btn sm wa" onclick="pmAvvisa('${p.id}')">📣 Avvisa</button>
         <button class="btn sm" onclick="pmFatto('${p.id}')">✓ Fatto</button>` : `<span class="tag">${p.stato==="fatto"?"fatto":"annullato"}</span> <button class="btn sm" onclick="pmRiapri('${p.id}')">Riapri</button>`}
@@ -1820,13 +1825,15 @@ function pmEdit(id, preset){
       <div class="field"><label>Animale (facoltativo)</label><input id="pmAni" list="pmAniList" value="${esc(p.animale||"")}" placeholder="es. Fido (cane)"><datalist id="pmAniList">${animali.map(a=>`<option value="${esc(a)}">`).join("")}</datalist></div>
       <div class="field"><label>Tipo</label><select id="pmTip">${tipi.map(t=>`<option ${t===p.tipo?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
       <div class="field"><label>Data</label><input id="pmData" type="date" value="${esc(p.data||"")}"></div>
-      <div class="field"><label>Ora (facoltativa)</label><input id="pmOra" type="time" value="${esc(p.ora||"")}"></div>
-      <div class="field full"><div class="row" style="gap:6px">${[["+1 sett.",7,"d"],["+2 sett.",14,"d"],["+1 mese",1,"m"],["+3 mesi",3,"m"],["+6 mesi",6,"m"],["+1 anno",12,"m"]].map(([l,n,u])=>`<button class="btn sm" data-n="${n}" data-u="${u}">${l}</button>`).join("")}<span class="muted" style="font-size:12px;align-self:center">da oggi</span></div></div>
+      <div class="field hidden" id="pmTipAltroF"><label>Specifica il tipo</label><input id="pmTipAltro" value="${esc(p.tipoAltro||"")}" placeholder="es. Medicazione"></div>
+      <div class="field full"><div class="row" style="gap:6px">${[["1 sett.",7,"d"],["2 sett.",14,"d"],["28 gg",28,"d"],["1 mese",1,"m"],["3 mesi",3,"m"],["6 mesi",6,"m"],["12 mesi",12,"m"]].map(([l,n,u])=>`<button class="btn sm" data-n="${n}" data-u="${u}">${l}</button>`).join("")}<span class="muted" style="font-size:12px;align-self:center">da oggi</span></div></div>
       <div class="field full"><label>Nota (facoltativa, compare nel messaggio)</label><input id="pmNota" value="${esc(p.nota||"")}" placeholder="es. portarlo a digiuno"></div>
     </div>
     <div class="row" style="margin-top:16px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="pmSalva">Salva</button></div></div></div>`;
   document.querySelectorAll("#modalRoot [data-n]").forEach(b=>b.onclick = ()=>{ const n = +b.dataset.n; $("pmData").value = b.dataset.u==="d" ? addDays(todayISO(), n) : addMonths(todayISO(), n); });
   (fixed ? $("pmData") : $("pmCli")).focus();
+  const pmAltro = ()=>{ const on = $("pmTip").value==="Altro"; $("pmTipAltroF").classList.toggle("hidden", !on); if (on && !$("pmTipAltro").value) $("pmTipAltro").focus(); };
+  $("pmTip").onchange = pmAltro; $("pmTipAltroF").classList.toggle("hidden", $("pmTip").value!=="Altro");
   if (!id && fixed && animali.length === 1 && !p.animale) $("pmAni").value = animali[0];
   const pmFindCli = ()=>{ const v = ($("pmCli")?.value||"").trim(); const cf = (v.split(" · ")[1]||"").trim(), nome = v.split(" · ")[0].trim();
     return D.clienti.find(c=>cf && c.cf===cf) || D.clienti.find(c=>norm(c.nome)===norm(nome)); };
@@ -1840,10 +1847,11 @@ function pmEdit(id, preset){
       if (!c){ alert("Scegli il cliente dall'elenco (se è nuovo, crealo prima in Clienti)."); $("pmCli").focus(); return; }
       clienteId = c.id;
     }
+    if ($("pmTip").value==="Altro" && !$("pmTipAltro").value.trim()){ alert("Hai scelto «Altro»: scrivi di che tipo di promemoria si tratta."); $("pmTipAltro").focus(); return; }
     const data = $("pmData").value; if (!data){ alert("Indica la data del promemoria."); $("pmData").focus(); return; }
-    const rec = {clienteId, clienteNome: D.clienti.find(c=>c.id===clienteId)?.nome || p.clienteNome || "", animale:$("pmAni").value.trim(), tipo:$("pmTip").value,
-      data, ora:$("pmOra").value, nota:$("pmNota").value.trim()};
-    if (id){ const changed = p.data !== data || p.ora !== rec.ora; Object.assign(p, rec); if (changed) p.avvisi = []; }
+    const rec = {clienteId, clienteNome: D.clienti.find(c=>c.id===clienteId)?.nome || p.clienteNome || "", animale:$("pmAni").value.trim(),     tipo:$("pmTip").value, tipoAltro: $("pmTip").value==="Altro" ? $("pmTipAltro").value.trim() : "",
+          data, nota:$("pmNota").value.trim()};
+    if (id){ const changed = p.data !== data; delete p.ora; Object.assign(p, rec); if (changed) p.avvisi = []; }
     else D.promemoria.push({id:uid("m"), ...rec, stato:"attivo", avvisi:[], creato:new Date().toISOString(), fatturaId:preset?.fatturaId||null});
     save(); closeModal(); renderPromemoria(); renderBanner();
     toast(`Promemoria salvato: ${fmtDate(data)}`);
@@ -1851,7 +1859,7 @@ function pmEdit(id, preset){
 }
 function pmFatto(id){
   const p = D.promemoria.find(x=>x.id===id); p.stato = "fatto"; p.chiuso = new Date().toISOString(); save(); renderPromemoria(); renderBanner();
-  if (confirm(`Promemoria segnato come fatto.\n\nVuoi fissare il prossimo per ${pmCliente(p).nome}${p.animale?" ("+p.animale+")":""}?`)) pmEdit(null, {clienteId:p.clienteId, animale:p.animale, tipo:p.tipo});
+  if (confirm(`Promemoria segnato come fatto.\n\nVuoi fissare il prossimo per ${pmCliente(p).nome}${p.animale?" ("+p.animale+")":""}?`)) pmEdit(null, {clienteId:p.clienteId, animale:p.animale, tipo:p.tipo, tipoAltro:p.tipoAltro});
 }
 function pmRiapri(id){ const p = D.promemoria.find(x=>x.id===id); p.stato = "attivo"; delete p.chiuso; save(); renderPromemoria(); renderBanner(); }
 function pmElimina(id){ const p = D.promemoria.find(x=>x.id===id); if (!confirm(`Eliminare il promemoria del ${fmtDate(p.data)} per ${pmCliente(p).nome}?`)) return; D.promemoria = D.promemoria.filter(x=>x.id!==id); save(); renderPromemoria(); renderBanner(); }
@@ -1860,7 +1868,7 @@ function pmAvvisa(id){
   const p = D.promemoria.find(x=>x.id===id), c = pmCliente(p), st = D.impostazioni.studio, ex = D.clienti.find(x=>x.id===p.clienteId);
   $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(600px,95vw)">
     <h2>📣 Avvisa ${esc(c.nome)}</h2>
-    <p class="muted" style="margin-top:-6px">${esc(p.tipo)}${p.animale?" · "+esc(p.animale):""} · ${esc(pmDataLunga(p))}</p>
+    <p class="muted" style="margin-top:-6px">${esc(pmTipoLabel(p))}${p.animale?" · "+esc(p.animale):""} · ${esc(pmDataLunga(p))}</p>
     <div class="grid2">
       <div class="field"><label>Cellulare (WhatsApp)</label><input id="avTel" value="${esc(c.tel||"")}" placeholder="es. 347 1234567"></div>
       <div class="field"><label>Email</label><input id="avMail" type="email" value="${esc(c.email||"")}" placeholder="cliente@esempio.it"></div>
@@ -1882,7 +1890,7 @@ function pmAvvisa(id){
     const btn = $("avEmail"); btn.disabled = true; btn.textContent = "Invio in corso…";
     try {
       const {error} = await sb.functions.invoke("invia-promemoria", {body:{to, replyTo: st.email || user.email, studioNome: st.nome,
-        subject: `Promemoria: ${p.tipo}${p.animale?" per "+p.animale:""} - ${fmtDate(p.data)}${st.nome?" - "+st.nome:""}`, text: $("avTesto").value}});
+        subject: `Promemoria: ${pmTipoLabel(p)}${p.animale?" per "+p.animale:""} - ${fmtDate(p.data)}${st.nome?" - "+st.nome:""}`, text: $("avTesto").value}});
       if (error){ let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
       registra("email", to); closeModal(); toast(`Promemoria inviato a ${to} ✔`, 5000);
     } catch(e){ alert("Invio non riuscito: " + (/Failed to fetch|NetworkError/i.test(e.message) ? "nessuna connessione a internet." : e.message)); btn.disabled = false; btn.textContent = "✉ Invia email"; }
