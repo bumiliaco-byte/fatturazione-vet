@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.0 — 01/01/2027
+
+- Nuova sezione «Registro farmaci» (anestetici / sedativi) per le fatture dal 1° gennaio 2027: filtri per periodo e ricerca, Copia (per Excel/Word), esportazione CSV e stampa.
+- Tariffario: colonna «Registro farmaci»; alla prima apertura vengono spuntate le voci con anestesia / sedazione / eutanasia, poi si gestiscono a mano.
+- Nuova fattura: per le voci da registro, campi facoltativi Farmaco e Quantità, non stampati in fattura né nel PDF.
+
 ## 2.4.0 — 31/12/2026
 
 - Controllo completo di codice fiscale (anche omocodico) e partita IVA: formato, giorno di nascita e carattere di controllo.
