@@ -190,7 +190,7 @@ tbody tr:hover{background:#f7faf9}
       <div class="muted" id="cCount" style="margin-top:8px"></div>
     </div>
     <div class="scroll"><table>
-      <thead><tr><th>Cognome Nome</th><th>Indirizzo</th><th>Città</th><th>Codice fiscale</th><th>Telefono</th><th style="width:270px"></th></tr></thead>
+      <thead><tr><th>Cognome Nome</th><th>Indirizzo</th><th>Città</th><th>Codice fiscale</th><th>Telefono</th><th>Email</th><th style="width:270px"></th></tr></thead>
       <tbody id="cBody"></tbody>
     </table></div>
   </section>
@@ -282,6 +282,7 @@ tbody tr:hover{background:#f7faf9}
         <div class="field full"><label>Messaggio</label><textarea id="iPmTesto" rows="5" style="width:100%;font:inherit"></textarea></div>
         <div class="field"><label>Tipi di promemoria (separati da virgola)</label><input id="iPmTipi"></div>
         <div class="field"><label>Evidenzia i promemoria entro giorni</label><input id="iPmGiorni" type="number" min="0" max="90"></div>
+        <div class="field"><label>Numero da chiamare per prenotare ({telefono})</label><input id="iPmTel" placeholder="+39 347 3077162"></div>
       </div>
     </div>
     <div class="card">
@@ -714,7 +715,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <script>
 const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:"",pagamento:"",
   pmTesto:"Gentile {cliente},\nle ricordiamo di prendere il prossimo appuntamento ({tipo}) per {animale} entro {data}.\n{nota}\nPer prenotare può chiamare il {telefono}.\nCordiali saluti\n{studio}",
-  pmTipi:"Vaccino, Richiamo vaccino, Visita di controllo, Rimozione punti, Esami, Altro", pmGiorni:7},clienti:[],prestazioni:[],fatture:[],promemoria:[]};
+  pmTipi:"Vaccino, Richiamo vaccino, Visita di controllo, Rimozione punti, Esami, Altro", pmGiorni:7, pmTel:"+39 347 3077162"},clienti:[],prestazioni:[],fatture:[],promemoria:[]};
 // modalità di pagamento (tutte tracciabili tranne i contanti: serve per la detrazione e per il Sistema TS)
 const PAGAMENTI = ["Contanti", "POS / carta", "Bonifico", "Assegno"];
 // animali dei clienti
@@ -1472,7 +1473,7 @@ function renderClienti(){
   $("cCount").innerHTML = `${list.length} clienti${q.length ? " trovati" : " in anagrafica"}` + (nBad ? ` &nbsp;·&nbsp; <span class="cfbad">!</span> <a href="#" onclick="$('cCerca').value='';cliSoloErrati=!cliSoloErrati;renderClienti();return false">${cliSoloErrati ? "mostra tutti" : `${nBad} con codice fiscale da controllare`}</a>` : "");
   const shown = cliSoloErrati && nBad ? list.filter(c=>cfIssue(c.cf)) : list;
   $("cBody").innerHTML = shown.slice(0,800).map(c=>`<tr><td><b>${esc(c.nome)}</b>${(c.animali||[]).length ? `<div style="margin-top:3px">${aniChips(c)}</div>` : ""}</td><td>${esc([c.via,c.civico].filter(Boolean).join(", "))}</td>
-    <td>${esc([c.cap,c.citta,c.prov&&"("+c.prov+")"].filter(Boolean).join(" "))}</td><td style="white-space:nowrap">${esc(c.cf)}${cfBadge(c.cf)}</td><td>${esc(c.tel)}</td>
+    <td>${esc([c.cap,c.citta,c.prov&&"("+c.prov+")"].filter(Boolean).join(" "))}</td><td style="white-space:nowrap">${esc(c.cf)}${cfBadge(c.cf)}</td>    <td>${esc(c.tel)}</td><td style="font-size:13px;word-break:break-all">${esc(c.email||"")}</td>
     <td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="fatturaA('${c.id}')">Fattura</button>
     <button class="btn sm" onclick="storicoDi('${c.id}')">Storico</button>
     <button class="btn sm" onclick="editCliente('${c.id}')">Modifica</button>
@@ -1647,7 +1648,7 @@ function renderImpostazioni(){
   $("iCnp").value = S.cnpPerc; $("iSoglia").value = S.bolloSoglia; $("iBollo").value = S.bolloImporto;
   $("iPag").innerHTML = pagOptions(S.pagamento, "— chiedi ogni volta —");
   if (S.pmTesto === PM_TESTO_V1) S.pmTesto = DEFAULT_DATA.impostazioni.pmTesto;
-  $("iPmTesto").value = S.pmTesto; $("iPmTipi").value = S.pmTipi; $("iPmGiorni").value = S.pmGiorni;
+  $("iPmTesto").value = S.pmTesto; $("iPmTipi").value = S.pmTipi; $("iPmGiorni").value = S.pmGiorni; $("iPmTel").value = S.pmTel || "";
   $("iLogoPrev").innerHTML = S.logo ? `<img class="logoPrev" src="${S.logo}" alt="logo">` : "Nessun logo";
   $("iLogoDel").classList.toggle("hidden", !S.logo);
   $("iEmail").textContent = user ? user.email : "";
@@ -1661,6 +1662,7 @@ function readImpostazioni(){
   S.pmTesto = $("iPmTesto").value.trim() || DEFAULT_DATA.impostazioni.pmTesto;
   S.pmTipi = $("iPmTipi").value.split(",").map(s=>s.trim()).filter(Boolean).join(", ") || DEFAULT_DATA.impostazioni.pmTipi;
   S.pmGiorni = Math.max(0, Math.min(90, parseInt($("iPmGiorni").value)||0));
+  S.pmTel = $("iPmTel").value.trim();
 }
 function saveImpostazioni(){
   const before = JSON.stringify(D.impostazioni);
@@ -1669,7 +1671,7 @@ function saveImpostazioni(){
   if (draft && !draft.id && !draft.pagamento){ draft.pagamento = D.impostazioni.pagamento; $("fPag").innerHTML = pagOptions(draft.pagamento, "— scegli —"); }
   save(); renderTotals(); renderBanner(); toast("Impostazioni salvate");
 }
-["iStudio","iCnp","iSoglia","iBollo","iPag","iPmTesto","iPmTipi","iPmGiorni"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
+["iStudio","iCnp","iSoglia","iBollo","iPag","iPmTesto","iPmTipi","iPmGiorni","iPmTel"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
 $("iLogo").onclick = ()=> $("iLogoFile").click();
 $("iLogoFile").onchange = async e=>{
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1774,7 +1776,7 @@ function pmMessaggio(p){
   let t = String((D.impostazioni.pmTesto !== PM_TESTO_V1 && D.impostazioni.pmTesto) || DEFAULT_DATA.impostazioni.pmTesto).split("\n").filter(l => !(l.trim()==="{nota}" && !p.nota)).join("\n");
   if (!p.animale) t = t.replace(/\s*per \{animale\}/g, "").replace(/\{animale\}/g, "");
   return t.replace(/\{cliente\}/g, c.nome||"").replace(/\{animale\}/g, p.animale||"").replace(/\{tipo\}/g, pmTipoLabel(p).toLowerCase())
-    .replace(/\{data\}/g, pmDataLunga(p)).replace(/\{studio\}/g, st.nome||"").replace(/\{telefono\}/g, st.telefono||"").replace(/\{nota\}/g, p.nota||"").trim();
+    .replace(/\{data\}/g, pmDataLunga(p)).replace(/\{studio\}/g, st.nome||"").replace(/\{telefono\}/g, D.impostazioni.pmTel||st.telefono||"").replace(/\{nota\}/g, p.nota||"").trim();
 }
 function renderPromemoria(){
   if (!$("pmTipo").options.length || $("pmTipo").dataset.v !== D.impostazioni.pmTipi){
