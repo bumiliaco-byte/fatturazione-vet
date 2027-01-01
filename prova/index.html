@@ -713,7 +713,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 </script>
 <script>
 const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:"",pagamento:"",
-  pmTesto:"Gentile {cliente},\nle ricordiamo il prossimo appuntamento ({tipo}) per {animale}: {data}.\n{nota}\nPer informazioni o per spostarlo può chiamare il {telefono}.\nCordiali saluti\n{studio}",
+  pmTesto:"Gentile {cliente},\nle ricordiamo di prendere il prossimo appuntamento ({tipo}) per {animale} entro {data}.\n{nota}\nPer prenotare può chiamare il {telefono}.\nCordiali saluti\n{studio}",
   pmTipi:"Vaccino, Richiamo vaccino, Visita di controllo, Rimozione punti, Esami, Altro", pmGiorni:7},clienti:[],prestazioni:[],fatture:[],promemoria:[]};
 // modalità di pagamento (tutte tracciabili tranne i contanti: serve per la detrazione e per il Sistema TS)
 const PAGAMENTI = ["Contanti", "POS / carta", "Bonifico", "Assegno"];
@@ -1646,6 +1646,7 @@ function renderImpostazioni(){
   $("iStudio").innerHTML = SF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="is_${k}" value="${esc(S.studio[k])}"></div>`).join("");
   $("iCnp").value = S.cnpPerc; $("iSoglia").value = S.bolloSoglia; $("iBollo").value = S.bolloImporto;
   $("iPag").innerHTML = pagOptions(S.pagamento, "— chiedi ogni volta —");
+  if (S.pmTesto === PM_TESTO_V1) S.pmTesto = DEFAULT_DATA.impostazioni.pmTesto;
   $("iPmTesto").value = S.pmTesto; $("iPmTipi").value = S.pmTipi; $("iPmGiorni").value = S.pmGiorni;
   $("iLogoPrev").innerHTML = S.logo ? `<img class="logoPrev" src="${S.logo}" alt="logo">` : "Nessun logo";
   $("iLogoDel").classList.toggle("hidden", !S.logo);
@@ -1767,9 +1768,10 @@ function pmTelefono(t){
   if (n.startsWith("+")) n = n.slice(1); else if (n.startsWith("00")) n = n.slice(2); else if (/^3\d{8,9}$/.test(n) || /^0\d{5,10}$/.test(n)) n = "39" + n;
   return n.length >= 8 ? n : "";
 }
+const PM_TESTO_V1 = "Gentile {cliente},\nle ricordiamo il prossimo appuntamento ({tipo}) per {animale}: {data}.\n{nota}\nPer informazioni o per spostarlo può chiamare il {telefono}.\nCordiali saluti\n{studio}";
 function pmMessaggio(p){
   const st = D.impostazioni.studio, c = pmCliente(p);
-  let t = String(D.impostazioni.pmTesto || DEFAULT_DATA.impostazioni.pmTesto).split("\n").filter(l => !(l.trim()==="{nota}" && !p.nota)).join("\n");
+  let t = String((D.impostazioni.pmTesto !== PM_TESTO_V1 && D.impostazioni.pmTesto) || DEFAULT_DATA.impostazioni.pmTesto).split("\n").filter(l => !(l.trim()==="{nota}" && !p.nota)).join("\n");
   if (!p.animale) t = t.replace(/\s*per \{animale\}/g, "").replace(/\{animale\}/g, "");
   return t.replace(/\{cliente\}/g, c.nome||"").replace(/\{animale\}/g, p.animale||"").replace(/\{tipo\}/g, pmTipoLabel(p).toLowerCase())
     .replace(/\{data\}/g, pmDataLunga(p)).replace(/\{studio\}/g, st.nome||"").replace(/\{telefono\}/g, st.telefono||"").replace(/\{nota\}/g, p.nota||"").trim();
@@ -1875,7 +1877,7 @@ async function pmInviaEmail(p, to, testo){
   const st = D.impostazioni.studio;
   try {
     const {error} = await sb.functions.invoke("invia-promemoria", {body:{to, replyTo: st.email || user.email, studioNome: st.nome,
-      subject: `Promemoria: ${pmTipoLabel(p)}${p.animale?" per "+p.animale:""} - ${fmtDate(p.data)}${st.nome?" - "+st.nome:""}`, text: testo}});
+      subject: `Promemoria: ${pmTipoLabel(p)}${p.animale?" per "+p.animale:""} entro il ${fmtDate(p.data)}${st.nome?" - "+st.nome:""}`, text: testo}});
     if (error){ let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
   } catch(e){ throw new Error(/Failed to fetch|NetworkError/i.test(e.message) ? "nessuna connessione a internet." : e.message); }
   pmRegistra(p, "email", to);
