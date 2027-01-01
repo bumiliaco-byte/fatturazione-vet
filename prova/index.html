@@ -85,6 +85,7 @@ tbody tr:hover{background:#f7faf9}
 .navbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#d93025;color:#fff;font-size:11px;font-weight:700;line-height:18px;margin-left:4px}
 .pm-scad td:first-child{color:#c5221f;font-weight:700} .pm-presto td:first-child{color:#b06000;font-weight:700} .pm-fatto td{opacity:.55}
 .btn.wa{background:#e7f8ee;border-color:#9bd8b2;color:#137a3d}
+.anichip{display:inline-block;background:#eef4f2;border:1px solid #d3e3de;border-radius:10px;padding:0 7px;font-size:12px;font-weight:400;margin:1px 2px 1px 0;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -189,7 +190,7 @@ tbody tr:hover{background:#f7faf9}
       <div class="muted" id="cCount" style="margin-top:8px"></div>
     </div>
     <div class="scroll"><table>
-      <thead><tr><th>Cognome Nome</th><th>Indirizzo</th><th>Città</th><th>Codice fiscale</th><th>Telefono</th><th style="width:220px"></th></tr></thead>
+      <thead><tr><th>Cognome Nome</th><th>Indirizzo</th><th>Città</th><th>Codice fiscale</th><th>Telefono</th><th style="width:270px"></th></tr></thead>
       <tbody id="cBody"></tbody>
     </table></div>
   </section>
@@ -716,6 +717,11 @@ const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",tele
   pmTipi:"Vaccino, Richiamo vaccino, Visita di controllo, Rimozione punti, Esami, Altro", pmGiorni:7},clienti:[],prestazioni:[],fatture:[],promemoria:[]};
 // modalità di pagamento (tutte tracciabili tranne i contanti: serve per la detrazione e per il Sistema TS)
 const PAGAMENTI = ["Contanti", "POS / carta", "Bonifico", "Assegno"];
+// animali dei clienti
+const SPECIE = ["Cane", "Gatto", "Coniglio", "Furetto", "Criceto", "Cavia", "Uccello", "Rettile", "Cavallo", "Altro"];
+const ANI_ICON = {cane:"🐕", gatto:"🐈", coniglio:"🐇", furetto:"🦦", criceto:"🐹", cavia:"🐹", uccello:"🐦", rettile:"🦎", cavallo:"🐎"};
+const aniLabel = a => a.nome + (a.specie ? ` (${a.specie.toLowerCase()})` : "");
+const aniChips = c => (c.animali||[]).map(a=>`<span class="anichip" title="${esc([a.specie, a.razza].filter(Boolean).join(" · "))}">${ANI_ICON[(a.specie||"").toLowerCase()]||"🐾"} ${esc(a.nome||a.specie)}</span>`).join(" ");
 const pagOptions = (sel, empty) => `<option value="">${empty}</option>` + PAGAMENTI.map(p=>`<option ${p===sel?"selected":""}>${p}</option>`).join("");
 
 let D = null;          // dati
@@ -1219,7 +1225,7 @@ function renderClienteBox(){
   $("fSave").disabled = !ok; $("fSave").title = ok ? "" : "Seleziona prima un cliente";
   const c = draft.cliente;
   const ex = c && draft.clienteId && D.clienti.find(x=>x.id===draft.clienteId);
-  $("fClienteBox").innerHTML = c ? `<div class="clientbox"><b>${esc(c.nome)}</b><br>${clienteLines(c).map(esc).join("<br>") || '<span class="muted">Indirizzo e codice fiscale mancanti</span>'}${cfIssue(c.cf) ? `${cfBadge(c.cf)} <span style="color:#c5221f;font-size:13px">codice fiscale da controllare</span>` : ""}
+  $("fClienteBox").innerHTML = c ? `<div class="clientbox"><b>${esc(c.nome)}</b>${(ex?.animali||[]).length ? ` &nbsp;${aniChips(ex)}` : ""}<br>${clienteLines(c).map(esc).join("<br>") || '<span class="muted">Indirizzo e codice fiscale mancanti</span>'}${cfIssue(c.cf) ? `${cfBadge(c.cf)} <span style="color:#c5221f;font-size:13px">codice fiscale da controllare</span>` : ""}
      ${ex ? `&nbsp; <button class="btn sm" id="fEditCliente">Modifica dati cliente</button>` : ""}</div>` : "";
   if (ex) $("fEditCliente").onclick = ()=> editCliente(ex.id, true);
 }
@@ -1460,13 +1466,13 @@ $("sCsv").onclick = ()=>{
 /* ---------- CLIENTI ---------- */
 function renderClienti(){
   const q = norm($("cCerca").value).split(" ").filter(Boolean);
-  const list = D.clienti.filter(c=>{ const h = norm(Object.values(c).join(" ")); return q.every(w=>h.includes(w)); }).sort((a,b)=>a.nome.localeCompare(b.nome));
+  const list = D.clienti.filter(c=>{ const h = norm(Object.values(c).filter(v=>typeof v!=="object").join(" ") + " " + (c.animali||[]).map(a=>[a.nome,a.specie,a.razza].join(" ")).join(" ")); return q.every(w=>h.includes(w)); }).sort((a,b)=>a.nome.localeCompare(b.nome));
   const nBad = D.clienti.filter(c=>cfIssue(c.cf)).length;
   $("cCount").innerHTML = `${list.length} clienti${q.length ? " trovati" : " in anagrafica"}` + (nBad ? ` &nbsp;·&nbsp; <span class="cfbad">!</span> <a href="#" onclick="$('cCerca').value='';cliSoloErrati=!cliSoloErrati;renderClienti();return false">${cliSoloErrati ? "mostra tutti" : `${nBad} con codice fiscale da controllare`}</a>` : "");
   const shown = cliSoloErrati && nBad ? list.filter(c=>cfIssue(c.cf)) : list;
-  $("cBody").innerHTML = shown.slice(0,800).map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc([c.via,c.civico].filter(Boolean).join(", "))}</td>
+  $("cBody").innerHTML = shown.slice(0,800).map(c=>`<tr><td><b>${esc(c.nome)}</b>${(c.animali||[]).length ? `<div style="margin-top:3px">${aniChips(c)}</div>` : ""}</td><td>${esc([c.via,c.civico].filter(Boolean).join(", "))}</td>
     <td>${esc([c.cap,c.citta,c.prov&&"("+c.prov+")"].filter(Boolean).join(" "))}</td><td style="white-space:nowrap">${esc(c.cf)}${cfBadge(c.cf)}</td><td>${esc(c.tel)}</td>
-    <td style="text-align:right"><button class="btn sm" onclick="fatturaA('${c.id}')">Fattura</button>
+    <td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="fatturaA('${c.id}')">Fattura</button>
     <button class="btn sm" onclick="storicoDi('${c.id}')">Storico</button>
     <button class="btn sm" onclick="editCliente('${c.id}')">Modifica</button>
     <button class="btn sm" title="Nuovo promemoria / prossimo appuntamento" onclick="pmEdit(null,{clienteId:'${c.id}'})">📅</button></td></tr>`).join("");
@@ -1489,13 +1495,27 @@ function editCliente(id, forInvoice, presetName, presetObj){
   if (id && !D.clienti.some(c=>c.id===id)) id = null;
   $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal"><h2>${id?"Modifica cliente":"Nuovo cliente"}</h2>
     <div class="grid2">${CF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="cf_${k}" value="${esc(c[k]||"")}">${k==="cf" ? `<div class="cfmsg" id="cfMsg"></div>` : ""}</div>`).join("")}</div>
+    <h3 style="margin:18px 0 6px;font-size:15px">🐾 Animali</h3>
+    <div id="aniRows"></div>
+    <datalist id="dlSpecie">${SPECIE.map(s=>`<option value="${s}">`).join("")}</datalist>
+    <button class="btn sm" id="aniAdd" type="button">+ Aggiungi animale</button>
     <div class="row" style="margin-top:16px">${id ? `<button class="btn danger" onclick="delCliente('${id}')">🗑 Elimina cliente</button>` : ""}<span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="cfSave">Salva</button></div></div></div>`;
   $("cf_nome").focus();
   const cfLive = ()=>{ const v = $("cf_cf").value.toUpperCase().replace(/\s/g,""), m = cfIssue(v), el = $("cfMsg");
     el.className = "cfmsg " + (v ? (m ? "err" : "ok") : ""); el.innerHTML = !v ? "" : m ? `<span class="cfbad" style="margin:0 4px 0 0">!</span>${esc(m)}` : "✓ Codice corretto"; };
   $("cf_cf").oninput = cfLive; cfLive();
+  const aniRow = a => `<div class="row anirow" style="gap:8px;margin-bottom:6px;align-items:center">
+      <input class="aniNome" placeholder="Nome (es. Fido)" value="${esc(a.nome||"")}" style="flex:1">
+      <input class="aniSpecie" list="dlSpecie" placeholder="Specie (es. Cane)" value="${esc(a.specie||"")}" style="width:170px">
+      <input class="aniRazza" placeholder="Razza (facoltativa)" value="${esc(a.razza||"")}" style="width:170px">
+      <button class="btn sm danger" type="button" title="Rimuovi" onclick="this.parentElement.remove()">✕</button></div>`;
+  $("aniRows").innerHTML = (c.animali||[]).map(aniRow).join("");
+  $("aniAdd").onclick = ()=>{ $("aniRows").insertAdjacentHTML("beforeend", aniRow({})); $("aniRows").lastElementChild.querySelector(".aniNome").focus(); };
+  if (!(c.animali||[]).length) $("aniRows").innerHTML = aniRow({});
   $("cfSave").onclick = ()=>{
     const v = Object.fromEntries(CF.map(([k])=>[k, $("cf_"+k).value.replace(/\s+/g," ").trim()]));
+    v.animali = [...document.querySelectorAll("#aniRows .anirow")].map(r=>({nome:proper(r.querySelector(".aniNome").value.replace(/\s+/g," ").trim()),
+      specie:proper(r.querySelector(".aniSpecie").value.trim()), razza:r.querySelector(".aniRazza").value.replace(/\s+/g," ").trim()})).filter(a=>a.nome || a.specie);
     if (!v.nome){ alert("Il nome è obbligatorio."); return; }
     v.nome = proper(v.nome); v.via = proper(v.via); v.citta = proper(v.citta); v.prov = v.prov.toUpperCase(); v.cf = v.cf.toUpperCase().replace(/\s/g,"");
     const cfErr = cfIssue(v.cf);
@@ -1789,7 +1809,8 @@ function pmEdit(id, preset){
   const p = id ? D.promemoria.find(x=>x.id===id) : {clienteId:"", animale:"", tipo:pmTipi()[0]||"", data:"", ora:"", nota:"", ...(preset||{})};
   const fixed = !!p.clienteId;
   const c0 = fixed ? pmCliente(p) : null;
-  const animali = [...new Set(D.promemoria.filter(x=>x.clienteId && x.clienteId===p.clienteId && x.animale).map(x=>x.animale))];
+  const aniDi = cid => [...new Set([...(D.clienti.find(c=>c.id===cid)?.animali||[]).map(aniLabel), ...D.promemoria.filter(x=>x.clienteId===cid && x.animale).map(x=>x.animale)])];
+  const animali = p.clienteId ? aniDi(p.clienteId) : [];
   const tipi = pmTipi(); if (p.tipo && !tipi.includes(p.tipo)) tipi.push(p.tipo);
   $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(600px,95vw)">
     <h2>📅 ${id ? "Modifica promemoria" : "Nuovo promemoria"}</h2>
@@ -1806,6 +1827,11 @@ function pmEdit(id, preset){
     <div class="row" style="margin-top:16px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn pri" id="pmSalva">Salva</button></div></div></div>`;
   document.querySelectorAll("#modalRoot [data-n]").forEach(b=>b.onclick = ()=>{ const n = +b.dataset.n; $("pmData").value = b.dataset.u==="d" ? addDays(todayISO(), n) : addMonths(todayISO(), n); });
   (fixed ? $("pmData") : $("pmCli")).focus();
+  if (!id && fixed && animali.length === 1 && !p.animale) $("pmAni").value = animali[0];
+  const pmFindCli = ()=>{ const v = ($("pmCli")?.value||"").trim(); const cf = (v.split(" · ")[1]||"").trim(), nome = v.split(" · ")[0].trim();
+    return D.clienti.find(c=>cf && c.cf===cf) || D.clienti.find(c=>norm(c.nome)===norm(nome)); };
+  if (!fixed) $("pmCli").onchange = ()=>{ const c = pmFindCli(); const a = c ? aniDi(c.id) : [];
+    $("pmAniList").innerHTML = a.map(x=>`<option value="${esc(x)}">`).join(""); if (a.length === 1 && !$("pmAni").value) $("pmAni").value = a[0]; };
   $("pmSalva").onclick = ()=>{
     let clienteId = p.clienteId;
     if (!fixed){
