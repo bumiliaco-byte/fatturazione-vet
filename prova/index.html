@@ -188,6 +188,7 @@ tbody tr:hover{background:#f7faf9}
     <div class="card">
       <div class="row">
         <div class="field" style="flex:1"><label>Cerca</label><input id="cCerca" placeholder="Nome, città, codice fiscale…"></div>
+        <button class="btn" id="cConsWa" title="Imposta il consenso WhatsApp per tutti i clienti">🟢 Consenso WhatsApp…</button>
         <button class="btn pri" id="cNuovo">+ Nuovo cliente</button>
       </div>
       <div class="muted" id="cCount" style="margin-top:8px"></div>
@@ -1514,6 +1515,18 @@ function renderClienti(){
     <button class="btn sm" title="Nuovo promemoria / prossimo appuntamento" onclick="pmEdit(null,{clienteId:'${c.id}'})">📅</button></td></tr>`).join("");
 }
 $("cCerca").oninput = renderClienti;
+$("cConsWa").onclick = ()=>{
+  const n = D.clienti.length, si = D.clienti.filter(c=>c.consensoWa).length;
+  $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(460px,95vw)">
+    <h2>\u{1F7E2} Consenso WhatsApp</h2>
+    <p>Oggi <b>${si}</b> clienti su <b>${n}</b> hanno il consenso a ricevere promemoria via WhatsApp.</p>
+    <p class="muted" style="font-size:13px">Impostalo solo se i clienti hanno davvero acconsentito (es. informativa firmata). Si può sempre togliere al singolo cliente da «Modifica».</p>
+    <div class="row" style="margin-top:14px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button>
+      <button class="btn danger" id="cwNo">Togli a tutti</button><button class="btn pri" id="cwSi">Spunta tutti</button></div></div></div>`;
+  const set = v=>{ D.clienti.forEach(c=>c.consensoWa = v); save(); closeModal(); renderClienti(); toast(v ? `Consenso WhatsApp impostato su ${n} clienti` : "Consenso WhatsApp tolto a tutti i clienti"); };
+  $("cwSi").onclick = ()=> set(true);
+  $("cwNo").onclick = ()=>{ if (confirm("Togliere il consenso WhatsApp a tutti i clienti?")) set(false); };
+};
 let cliSoloErrati = false;
 $("cNuovo").onclick = ()=>editCliente(null);
 function fatturaA(id){ if (!draft.id && !draft.cliente) {} showTab("fattura"); pickCliente(id); }
@@ -1531,7 +1544,7 @@ function editCliente(id, forInvoice, presetName, presetObj){
   if (id && !D.clienti.some(c=>c.id===id)) id = null;
   $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal"><h2>${id?"Modifica cliente":"Nuovo cliente"}</h2>
     <div class="grid2">${CF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="cf_${k}" value="${esc(c[k]||"")}">${k==="cf" ? `<div class="cfmsg" id="cfMsg"></div>` : ""}</div>`).join("")}</div>
-    <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="cf_consWa" ${c.consensoWa?"checked":""}> Il cliente acconsente a ricevere promemoria via WhatsApp</label>
+    <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="cf_consWa" ${(id ? c.consensoWa : c.consensoWa !== false)?"checked":""}> Il cliente acconsente a ricevere promemoria via WhatsApp</label>
     <h3 style="margin:18px 0 6px;font-size:15px">🐾 Animali</h3>
     <div id="aniRows"></div>
 
