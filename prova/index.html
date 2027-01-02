@@ -286,6 +286,10 @@ tbody tr:hover{background:#f7faf9}
         <div class="field"><label>Tipi di promemoria (separati da virgola)</label><input id="iPmTipi"></div>
         <div class="field"><label>Evidenzia i promemoria entro giorni</label><input id="iPmGiorni" type="number" min="0" max="90"></div>
         <div class="field"><label>Numero da chiamare per prenotare ({telefono})</label><input id="iPmTel" placeholder="+39 347 3077162"></div>
+        <div class="field full" style="border-top:1px solid #e3e8e6;padding-top:10px"><label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;color:inherit"><input type="checkbox" id="iPmAuto"> <b>Invio automatico dei promemoria</b> ogni giorno alle 10:00</label>
+          <p class="muted" style="margin:4px 0 0;font-size:13px">WhatsApp ai clienti con il consenso WhatsApp (casella in anagrafica); agli altri l'email, se attivata qui sotto. Chi non ha recapiti resta da avvisare a mano. WhatsApp automatico funziona solo dopo l'attivazione presso Meta.</p></div>
+        <div class="field"><label>Invia quanti giorni prima della data</label><input id="iPmAutoGiorni" type="number" min="0" max="60"></div>
+        <div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;color:inherit"><input type="checkbox" id="iPmAutoEmail"> Se non c'è WhatsApp, invia l'email</label></div>
       </div>
     </div>
     <div class="card">
@@ -718,7 +722,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <script>
 const DEFAULT_DATA = {versione:1,impostazioni:{studio:{nome:"",indirizzo:"",telefono:"",email:"",fiscale:"",domicilio:"",note1:"",note2:""},cnpPerc:2,bolloSoglia:77.47,bolloImporto:2,logo:"",pagamento:"",
   pmTesto:"Gentile {cliente},\nle ricordiamo di prendere il prossimo appuntamento ({tipo}) per {animale} entro {data}.\n{nota}\nPer prenotare può chiamare il {telefono}.\nCordiali saluti\n{studio}",
-  pmTipi:"Vaccino, Richiamo vaccino, Visita di controllo, Rimozione punti, Esami, Altro", pmGiorni:7, pmTel:"+39 347 3077162"},clienti:[],prestazioni:[],fatture:[],promemoria:[]};
+  pmTipi:"Vaccino, Richiamo vaccino, Visita di controllo, Rimozione punti, Esami, Altro", pmGiorni:7, pmTel:"+39 347 3077162", pmAuto:false, pmAutoGiorni:7, pmAutoEmail:true},clienti:[],prestazioni:[],fatture:[],promemoria:[]};
 // modalità di pagamento (tutte tracciabili tranne i contanti: serve per la detrazione e per il Sistema TS)
 const PAGAMENTI = ["Contanti", "POS / carta", "Bonifico", "Assegno"];
 // animali dei clienti
@@ -903,7 +907,7 @@ async function enterAppNow(){
   if (user && user.id === session.user.id && loadedFor === user.id && !$("app").classList.contains("hidden")) return;
   user = session.user;
   if (loadedFor !== user.id){
-    try { await loadArchive(); loadedFor = user.id; }
+    try { await loadArchive(); loadedFor = user.id; caricaInvii(); }
     catch(e){ console.error(e); showAuth("login", authError(e)); return; }
     draft = null;
     await loadPdfDir();
@@ -1527,6 +1531,7 @@ function editCliente(id, forInvoice, presetName, presetObj){
   if (id && !D.clienti.some(c=>c.id===id)) id = null;
   $("modalRoot").innerHTML = `<div class="modal-bg"><div class="modal"><h2>${id?"Modifica cliente":"Nuovo cliente"}</h2>
     <div class="grid2">${CF.map(([k,l,cls])=>`<div class="field ${cls||""}"><label>${l}</label><input id="cf_${k}" value="${esc(c[k]||"")}">${k==="cf" ? `<div class="cfmsg" id="cfMsg"></div>` : ""}</div>`).join("")}</div>
+    <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="cf_consWa" ${c.consensoWa?"checked":""}> Il cliente acconsente a ricevere promemoria via WhatsApp</label>
     <h3 style="margin:18px 0 6px;font-size:15px">🐾 Animali</h3>
     <div id="aniRows"></div>
 
@@ -1551,6 +1556,7 @@ function editCliente(id, forInvoice, presetName, presetObj){
     v.animali = [...document.querySelectorAll("#aniRows .anirow")].map(r=>({nome:proper(r.querySelector(".aniNome").value.replace(/\s+/g," ").trim()),
       specie: r.querySelector(".aniTipo").value==="Altro" ? proper(r.querySelector(".aniSpecie").value.trim()) : r.querySelector(".aniTipo").value,
       sesso: r.querySelector(".aniSesso").value, razza:""})).filter(a=>a.nome);
+    v.consensoWa = $("cf_consWa").checked;
     if (!v.nome){ alert("Il nome è obbligatorio."); return; }
     v.nome = proper(v.nome); v.via = proper(v.via); v.citta = proper(v.citta); v.prov = v.prov.toUpperCase(); v.cf = v.cf.toUpperCase().replace(/\s/g,"");
     const cfErr = cfIssue(v.cf);
@@ -1678,7 +1684,7 @@ function renderImpostazioni(){
   $("iCnp").value = S.cnpPerc; $("iSoglia").value = S.bolloSoglia; $("iBollo").value = S.bolloImporto;
   $("iPag").innerHTML = pagOptions(S.pagamento, "— chiedi ogni volta —");
   if (S.pmTesto === PM_TESTO_V1) S.pmTesto = DEFAULT_DATA.impostazioni.pmTesto;
-  $("iPmTesto").value = S.pmTesto; $("iPmTipi").value = S.pmTipi; $("iPmGiorni").value = S.pmGiorni; $("iPmTel").value = S.pmTel || "";
+  $("iPmTesto").value = S.pmTesto; $("iPmTipi").value = S.pmTipi; $("iPmGiorni").value = S.pmGiorni; $("iPmTel").value = S.pmTel || ""; $("iPmAuto").checked = !!S.pmAuto; $("iPmAutoGiorni").value = S.pmAutoGiorni ?? 7; $("iPmAutoEmail").checked = S.pmAutoEmail !== false;
   $("iLogoPrev").innerHTML = S.logo ? `<img class="logoPrev" src="${S.logo}" alt="logo">` : "Nessun logo";
   $("iLogoDel").classList.toggle("hidden", !S.logo);
   $("iEmail").textContent = user ? user.email : "";
@@ -1693,6 +1699,7 @@ function readImpostazioni(){
   S.pmTipi = $("iPmTipi").value.split(",").map(s=>s.trim()).filter(Boolean).join(", ") || DEFAULT_DATA.impostazioni.pmTipi;
   S.pmGiorni = Math.max(0, Math.min(90, parseInt($("iPmGiorni").value)||0));
   S.pmTel = $("iPmTel").value.trim();
+  S.pmAuto = $("iPmAuto").checked; S.pmAutoGiorni = Math.max(0, Math.min(60, parseInt($("iPmAutoGiorni").value)||0)); S.pmAutoEmail = $("iPmAutoEmail").checked;
 }
 function saveImpostazioni(){
   const before = JSON.stringify(D.impostazioni);
@@ -1701,7 +1708,7 @@ function saveImpostazioni(){
   if (draft && !draft.id && !draft.pagamento){ draft.pagamento = D.impostazioni.pagamento; $("fPag").innerHTML = pagOptions(draft.pagamento, "— scegli —"); }
   save(); renderTotals(); renderBanner(); toast("Impostazioni salvate");
 }
-["iStudio","iCnp","iSoglia","iBollo","iPag","iPmTesto","iPmTipi","iPmGiorni","iPmTel"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
+["iStudio","iCnp","iSoglia","iBollo","iPag","iPmTesto","iPmTipi","iPmGiorni","iPmTel","iPmAuto","iPmAutoGiorni","iPmAutoEmail"].forEach(id => $(id).addEventListener("change", saveImpostazioni));
 $("iLogo").onclick = ()=> $("iLogoFile").click();
 $("iLogoFile").onchange = async e=>{
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1792,7 +1799,39 @@ const addMonths = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setMont
 const pmTipi = () => String(D.impostazioni.pmTipi||"").split(",").map(s=>s.trim()).filter(Boolean);
 const pmCliente = p => D.clienti.find(c=>c.id===p.clienteId) || {nome:p.clienteNome||"(cliente eliminato)"};
 const pmStatoDi = p => { if (p.stato !== "attivo") return p.stato; const oggi = todayISO(); return p.data < oggi ? "scaduto" : p.data <= addDays(oggi, +D.impostazioni.pmGiorni||0) ? "presto" : "futuro"; };
-const pmDaAvvisare = () => D.promemoria.filter(p=>p.stato==="attivo" && ["scaduto","presto"].includes(pmStatoDi(p)) && !(p.avvisi||[]).length);
+let INVII = [];
+const pmInvio = p => INVII.find(r=>r.promemoria_id===p.id && r.data_promemoria===p.data);
+const pmInvioOk = p => { const r = pmInvio(p); return !!r && r.esito !== "errore"; };
+const pmDaAvvisare = () => D.promemoria.filter(p=>p.stato==="attivo" && ["scaduto","presto"].includes(pmStatoDi(p)) && !(p.avvisi||[]).length && !pmInvioOk(p));
+const pmErroriAuto = () => D.promemoria.filter(p=>p.stato==="attivo" && !(p.avvisi||[]).length && pmInvio(p)?.esito==="errore");
+async function caricaInvii(){
+  if (!user) return;
+  const {data, error} = await sb.from("invii_promemoria").select("promemoria_id,data_promemoria,canale,destinatario,esito,errore,creato,aggiornato").eq("user_id", user.id);
+  if (error) return; // tabella non ancora creata: nessun invio automatico
+  INVII = data || []; if (D){ renderPromemoria(); renderBanner(); }
+}
+async function pmRiprovaAuto(id){
+  const p = D.promemoria.find(x=>x.id===id);
+  if (!confirm("Cancello l'errore: il promemoria verrà rinviato automaticamente alle prossime 10:00.\n(Prima controlla cellulare, consenso o email del cliente.)")) return;
+  const {error} = await sb.from("invii_promemoria").delete().eq("user_id", user.id).eq("promemoria_id", p.id).eq("data_promemoria", p.data);
+  if (error){ alert("Non riuscito: " + error.message); return; }
+  await caricaInvii(); toast("Verrà rinviato alle prossime 10:00");
+}
+function pmAutoCella(p){
+  const r = pmInvio(p), S = D.impostazioni;
+  if (r){
+    const ic = r.canale==="email" ? "\u2709" : r.canale==="whatsapp" ? "\u{1F7E2}" : "";
+    const quando = new Date(r.creato).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    if (r.esito==="errore") return `<span style="color:#c5221f" title="${esc(r.errore||"")}">\u26A0 auto: ${esc((r.errore||"errore").slice(0,60))}</span>`;
+    const lab = {in_invio:"in invio", inviato:"inviato \u2713", consegnato:"consegnato \u2713\u2713", letto:"letto \u2713\u2713"}[r.esito] || r.esito;
+    return `<span style="${r.esito==="letto"?"color:#1a73e8":""}" title="${esc(r.destinatario||"")}">${ic} auto ${quando} · ${lab}</span>`;
+  }
+  if (S.pmAuto && p.stato==="attivo" && p.auto!==false && !(p.avvisi||[]).length && p.data >= todayISO()){
+    const dal = addDays(p.data, -(+S.pmAutoGiorni||0)), giorno = dal > todayISO() ? dal : null;
+    return `<span class="muted">\u23F0 auto ${giorno ? fmtDate(giorno) : "prossime"} ore 10</span>`;
+  }
+  return "";
+}
 const pmDataLunga = p => new Date(p.data + "T12:00:00").toLocaleDateString("it-IT",{weekday:"long", day:"numeric", month:"long", year:"numeric"});
 const pmTipoLabel = p => p.tipo==="Altro" && p.tipoAltro ? p.tipoAltro : (p.tipo||"");
 function pmTelefono(t){
@@ -1825,22 +1864,23 @@ function renderPromemoria(){
   });
   list.sort((a,b)=> mode==="fatti" ? b.data.localeCompare(a.data) : a.data.localeCompare(b.data));
   const nScad = D.promemoria.filter(p=>pmStatoDi(p)==="scaduto").length, nPresto = D.promemoria.filter(p=>pmStatoDi(p)==="presto").length;
-  $("pmInfo").innerHTML = `${list.length} promemoria · <b style="color:#c5221f">${nScad} scaduti</b> · <b style="color:#b06000">${nPresto} entro ${+D.impostazioni.pmGiorni||0} giorni</b> · ${pmDaAvvisare().length} ancora da avvisare`;
+  const nErr = pmErroriAuto().length;
+  $("pmInfo").innerHTML = `${list.length} promemoria · <b style="color:#c5221f">${nScad} scaduti</b> · <b style="color:#b06000">${nPresto} entro ${+D.impostazioni.pmGiorni||0} giorni</b> · ${pmDaAvvisare().length} ancora da avvisare` + (nErr ? ` · <b style="color:#c5221f">\u26A0 ${nErr} invii automatici non riusciti</b>` : "");
   $("pmBody").innerHTML = list.map(p=>{
     const c = pmCliente(p), s = pmStatoDi(p), av = (p.avvisi||[]).at(-1);
     const cls = s==="scaduto" ? "pm-scad" : s==="presto" ? "pm-presto" : p.stato!=="attivo" ? "pm-fatto" : "";
     return `<tr class="${cls}"><td style="white-space:nowrap">${fmtDate(p.data)}${s==="scaduto"?"<br><small>scaduto</small>":""}</td>
       <td><b>${esc(c.nome)}</b></td><td style="font-size:13px">${esc(c.tel||"")}${c.tel&&c.email?"<br>":""}${esc(c.email||"")}${!c.tel&&!c.email?'<span class="muted">nessun recapito</span>':""}</td>
       <td>${esc(p.animale||"")}</td><td>${esc(pmTipoLabel(p))}</td><td style="font-size:13px">${esc(p.nota||"")}</td>
-      <td style="font-size:12px;white-space:nowrap">${av ? `${av.canale==="email"?"✉":"🟢"} ${fmtDate(av.data.slice(0,10))}${p.avvisi.length>1?` (${p.avvisi.length})`:""}` : '<span class="muted">—</span>'}</td>
+      <td style="font-size:12px;white-space:nowrap">${av ? `${av.canale==="email"?"✉":"🟢"} ${fmtDate(av.data.slice(0,10))}${p.avvisi.length>1?` (${p.avvisi.length})`:""}` : (pmAutoCella(p) || '<span class="muted">—</span>')}${av && pmInvio(p) ? "<br>" + pmAutoCella(p) : ""}</td>
       <td style="text-align:right;white-space:nowrap">${p.stato==="attivo" ? `<button class="btn sm wa" onclick="pmAvvisa('${p.id}')">📣 Avvisa</button>
-        <button class="btn sm" onclick="pmFatto('${p.id}')">✓ Fatto</button>` : `<span class="tag">${p.stato==="fatto"?"fatto":"annullato"}</span> <button class="btn sm" onclick="pmRiapri('${p.id}')">Riapri</button>`}
+        <button class="btn sm" onclick="pmFatto('${p.id}')">✓ Fatto</button>${pmInvio(p)?.esito==="errore" && !(p.avvisi||[]).length ? ` <button class="btn sm" title="Riprova l'invio automatico" onclick="pmRiprovaAuto('${p.id}')">\u21BB</button>` : ""}` : `<span class="tag">${p.stato==="fatto"?"fatto":"annullato"}</span> <button class="btn sm" onclick="pmRiapri('${p.id}')">Riapri</button>`}
         <button class="btn sm" onclick="pmEdit('${p.id}')">Modifica</button>
         <button class="btn sm danger" onclick="pmElimina('${p.id}')">✕</button></td></tr>`;
   }).join("") || `<tr><td colspan="8" class="muted">Nessun promemoria. Si creano da «+ Nuovo promemoria», dopo il salvataggio di una fattura o dalla scheda Clienti (📅).</td></tr>`;
   pmBadge();
 }
-function pmBadge(){ const n = D ? pmDaAvvisare().length : 0, b = $("navPromBadge"); b.textContent = n; b.classList.toggle("hidden", !n); }
+function pmBadge(){ const n = D ? new Set([...pmDaAvvisare(), ...pmErroriAuto()]).size : 0, b = $("navPromBadge"); b.textContent = n; b.classList.toggle("hidden", !n); }
 ["pmStato","pmTipo"].forEach(id=>$(id).onchange = renderPromemoria); $("pmCerca").oninput = renderPromemoria;
 $("pmNuovo").onclick = ()=> pmEdit(null);
 
@@ -1862,6 +1902,7 @@ function pmEdit(id, preset){
       <div class="field hidden" id="pmTipAltroF"><label>Specifica il tipo</label><input id="pmTipAltro" value="${esc(p.tipoAltro||"")}" placeholder="es. Medicazione"></div>
       <div class="field full"><div class="row" style="gap:6px">${[["1 sett.",7,"d"],["2 sett.",14,"d"],["28 gg",28,"d"],["1 mese",1,"m"],["3 mesi",3,"m"],["6 mesi",6,"m"],["12 mesi",12,"m"]].map(([l,n,u])=>`<button class="btn sm" data-n="${n}" data-u="${u}">${l}</button>`).join("")}<span class="muted" style="font-size:12px;align-self:center">da oggi</span></div></div>
       <div class="field full"><label>Nota (facoltativa, compare nel messaggio)</label><input id="pmNota" value="${esc(p.nota||"")}" placeholder="es. portarlo a digiuno"></div>
+      ${D.impostazioni.pmAuto ? `<label class="muted full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pmAutoChk" ${p.auto!==false?"checked":""}> Invio automatico ${+D.impostazioni.pmAutoGiorni||0} giorni prima, alle 10:00</label>` : ""}
     </div>
     <div class="row" style="margin-top:16px"><span style="flex:1"></span><button class="btn" onclick="closeModal()">Annulla</button><button class="btn wa" id="pmSalvaWa" title="Salva e apri WhatsApp con il messaggio pronto">🟢 Salva e WhatsApp</button><button class="btn" id="pmSalvaMail" title="Salva e invia subito l'email al cliente">✉ Salva e email</button><button class="btn pri" id="pmSalva">Salva</button></div></div></div>`;
   document.querySelectorAll("#modalRoot [data-n]").forEach(b=>b.onclick = ()=>{ const n = +b.dataset.n; $("pmData").value = b.dataset.u==="d" ? addDays(todayISO(), n) : addMonths(todayISO(), n); });
@@ -1884,7 +1925,7 @@ function pmEdit(id, preset){
     if ($("pmTip").value==="Altro" && !$("pmTipAltro").value.trim()){ alert("Hai scelto «Altro»: scrivi di che tipo di promemoria si tratta."); $("pmTipAltro").focus(); return null; }
     const data = $("pmData").value; if (!data){ alert("Indica la data del promemoria."); $("pmData").focus(); return null; }
     const rec = {clienteId, clienteNome: D.clienti.find(c=>c.id===clienteId)?.nome || p.clienteNome || "", animale:$("pmAni").value.trim(),     tipo:$("pmTip").value, tipoAltro: $("pmTip").value==="Altro" ? $("pmTipAltro").value.trim() : "",
-          data, nota:$("pmNota").value.trim()};
+          data, nota:$("pmNota").value.trim(), auto: $("pmAutoChk") ? $("pmAutoChk").checked : (p.auto!==false)};
     let out = p;
     if (id){ const changed = p.data !== data; delete p.ora; Object.assign(p, rec); if (changed) p.avvisi = []; }
     else { out = {id:uid("m"), ...rec, stato:"attivo", avvisi:[], creato:new Date().toISOString(), fatturaId:preset?.fatturaId||null}; D.promemoria.push(out); }
@@ -1966,7 +2007,7 @@ function renderAll(){ if (!draft || !draft.id) newDraft(); renderBanner(); rende
 function showTab(t){
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active", b.dataset.tab===t));
   document.querySelectorAll("main > section").forEach(s=>s.classList.toggle("hidden", s.id!=="tab-"+t));
-  if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="promemoria") renderPromemoria(); if (t==="impostazioni") renderImpostazioni();
+  if (t==="fattura") renderClienteBox(); if (t==="storico") renderStorico(); if (t==="clienti") renderClienti(); if (t==="tariffario") renderTariffario(); if (t==="promemoria"){ renderPromemoria(); caricaInvii(); } if (t==="impostazioni") renderImpostazioni();
 }
 $("nav").onclick = e=>{ const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t) return; if (t==="impostazioni"){ apriImpostazioni(); return; } if (t==="storico") { $("sCerca").value = ""; $("sAnno").value = String(new Date().getFullYear()); storicoFromClienti = false; } showTab(t); };
 // Impostazioni protette: chiede la password dell'account collegato
